@@ -2,13 +2,13 @@
 
 ## 1. Информация о проекте
 - **Название**: CropMarksAI Native C++ Prepress Plugin (.aip)
-- **Каталог проекта**: `c:\_CODE\illustrator\MakeCropMarksAI_plugin`
+- **Каталог проекта**: `c:\_CODE\illustrator\CropMarksAI`
 - **Целевая платформа**: Adobe Illustrator CC 2020 – 2026+ (Windows x64 / macOS)
 - **Тип компонента**: Нативный динамический плагин Illustrator (.aip / C++17 PE x64 DLL)
 - **Базовый SDK**: Официальный Adobe Illustrator 2026 SDK (`c:\_CODE\illustrator\SDK\AI_2026_SDK_Win\Adobe Illustrator 2026 SDK`)
 - **Назначение**: Профессиональная генерация обрезных полиграфических меток реза, приводных крестов по модели Аносова и настраиваемых контрольных шкал (включая 100% плашки без полутонов и сканирование спот-цветов / пантонов) в векторе высокой точности (< 1 мс).
 - **Автор**: SaidAuita ([ph-cu-s.com/tools](https://ph-cu-s.com/tools))
-- **Текущая версия**: `v1.38`
+- **Текущая версия**: `v1.39`
 
 ---
 
@@ -104,7 +104,7 @@
 
 ## 3. Структура проекта
 ```
-c:\_CODE\illustrator\MakeCropMarksAI_plugin\
+c:\_CODE\illustrator\CropMarksAI\
 ├── Build_DEV/                         # Архив чистой DEV-сборки
 │   └── MakeCropMarksAI_Plugin_v1.00.zip
 ├── build/
@@ -139,6 +139,15 @@ c:\_CODE\illustrator\MakeCropMarksAI_plugin\
 ---
 
 ## 4. История изменений (Changelog)
+
+### v1.39 (CropMarksAI Plus, 2026-12-06)
+- **Исправление режимов длины контрольных шкал (`Short centered strip` vs `Full side length`)**:
+  - В `CropMarkEngine.cpp` (`CreateColorBarStrip`) исправлено поведение режима `kColorBarShort` (`Short centered strip`): теперь рисуется ровно один комплект плашек, строго отцентрированный по середине доступного отрезка стороны (без бесконечного повторения на всю длину).
+  - Режим `kColorBarLong` (`Full side length`) продолжает заполнять всю доступную длину стороны с повторениями через `barRepeatGap`.
+- **Новый режим клонирования по сетке (Grid Clone — `Ctrl+Alt` + 2 цифры)**:
+  - Реализован `CropMarkEngine::CloneSelectionGrid(cols, rows, boundsMode)`: выделенный объект или группа объектов мгновенно клонируются в плотную сетку `cols × rows` (слева направо, сверху вниз) с шагом по габаритам выделения (учитывает `Geometric` / `Visible` bounds и обтравочные маски), все созданные клоны автоматически выделяются, а вся операция отменяется одним шагом `Ctrl+Z`.
+  - В `KeyboardHookProc` добавлена обработка 2-цифровой последовательности (например, `Ctrl+Alt 3 5` -> сетка 3×5, поддерживаются обычные цифры `1–9` и Numpad `1–9`, `Esc` отменяет ввод).
+  - В `ConfigManager` и диалоге `Settings & Hotkeys` добавлена настройка модификатора `3. Grid Clone (+ 2 digits)` (по умолчанию `Ctrl + Alt`, сохраняется в `settings.ini` и в Export/Import JSON).
 
 ### v1.38 (CropMarksAI Plus, 2026-11-28)
 - **Полная обратная совместимость с Adobe Illustrator CC 2020 – 2025 (исправление пантонов и Document Info в AI 2024 и ниже)**:

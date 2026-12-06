@@ -184,6 +184,7 @@ public:
     static CropMarkEngine& GetInstance();
 
     CropMarkResult CreateCropMarks(const CropMarkParams& params);
+    CropMarkResult CloneSelectionGrid(int cols, int rows, int boundsMode);
 
     static AIRealRect GetObjectBounds(AIArtHandle art, int boundsMode);
     static bool IsClippingMask(AIArtHandle art, AIArtHandle* outClipPath);

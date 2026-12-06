@@ -22,11 +22,13 @@ public:
 
     HotkeyConfig GetOpenUiHotkey() const { return m_openUiHotkey; }
     HotkeyConfig GetQuickApplyHotkey() const { return m_quickApplyHotkey; }
+    UINT GetGridCloneModifiers() const { return m_gridCloneModifiers; }
     bool IsPluginDisabled() const { return m_disabled; }
     int GetActivePresetIndex() const { return m_activePresetIndex; }
 
     void SetOpenUiHotkey(const HotkeyConfig& hk) { m_openUiHotkey = hk; }
     void SetQuickApplyHotkey(const HotkeyConfig& hk) { m_quickApplyHotkey = hk; }
+    void SetGridCloneModifiers(UINT mod) { m_gridCloneModifiers = mod; }
     void SetPluginDisabled(bool disabled) { m_disabled = disabled; }
     void SetActivePresetIndex(int idx);
 
@@ -143,6 +145,7 @@ private:
 
     HotkeyConfig m_openUiHotkey;
     HotkeyConfig m_quickApplyHotkey;
+    UINT m_gridCloneModifiers = MOD_CONTROL | MOD_ALT;
     bool m_disabled = false;
     int m_activePresetIndex = 0;
     bool m_dialogActive = false;

@@ -4,7 +4,7 @@
 #include <commctrl.h>
 #include <windowsx.h>
 
-#define PLUGIN_VERSION_STR "v1.38"
+#define PLUGIN_VERSION_STR "v1.39"
 
 #pragma comment(lib, "comctl32.lib")
 
@@ -141,6 +141,7 @@
 #define IDC_STATIC_LINK_TOOLS   2504
 
 static HHOOK        g_hKeyHook = NULL;
+static HHOOK        g_hKbdHook = NULL;
 static WNDPROC      g_oldPanelProc = NULL;
 
 static HFONT        g_hUIFont = NULL;
@@ -1044,6 +1045,120 @@ static void AIAPI PanelClosedNotifyProc(AIPanelRef inPanel) {
     MakeCropMarksAIPlugin::GetInstance().OnVisibilityChanged(false);
 }
 
+static bool HandleGridCloneKey(UINT vk, UINT scanCode, bool isExtended, HWND targetHwnd) {
+    auto isKeyDown = [](int vkey) -> bool {
+        return ((GetKeyState(vkey) & 0x8000) != 0) || ((GetAsyncKeyState(vkey) & 0x8000) != 0);
+    };
+
+    UINT mod = 0;
+    if (isKeyDown(VK_CONTROL) || isKeyDown(VK_LCONTROL) || isKeyDown(VK_RCONTROL)) mod |= MOD_CONTROL;
+    if (isKeyDown(VK_MENU)    || isKeyDown(VK_LMENU)    || isKeyDown(VK_RMENU))    mod |= MOD_ALT;
+    if (isKeyDown(VK_SHIFT)   || isKeyDown(VK_LSHIFT)   || isKeyDown(VK_RSHIFT))   mod |= MOD_SHIFT;
+
+    auto& cfg = ConfigManager::GetInstance();
+    const UINT gridMod = cfg.GetGridCloneModifiers();
+    if (gridMod == 0) return false;
+
+    static int g_gridCloneCols = 0;
+    static ULONGLONG g_gridCloneTick = 0;
+
+    if (g_gridCloneCols > 0 && (GetTickCount64() - g_gridCloneTick > 2500)) {
+        g_gridCloneCols = 0;
+    }
+
+    HWND hPanel = MakeCropMarksAIPlugin::GetInstance().GetPanelHWND();
+    if (g_gridCloneCols > 0 && vk == VK_ESCAPE) {
+        g_gridCloneCols = 0;
+        if (hPanel && IsWindow(hPanel)) {
+            SetDlgItemTextA(hPanel, IDC_STATIC_STATUS, "Grid Clone cancelled.");
+        }
+        return true;
+    }
+
+    int digit = 0;
+    bool isNumpadScan = false;
+    // 1. Standard virtual keys
+    if (vk >= '1' && vk <= '9') {
+        digit = (int)(vk - '0');
+    } else if (vk >= VK_NUMPAD1 && vk <= VK_NUMPAD9) {
+        digit = (int)(vk - VK_NUMPAD0);
+    }
+    // 2. Hardware scan codes fallback (handles Shift+Numpad, NumLock OFF, AltGr, non-Latin layouts)
+    if (digit == 0 && !isExtended) {
+        switch (scanCode) {
+            case 0x02: digit = 1; break;
+            case 0x03: digit = 2; break;
+            case 0x04: digit = 3; break;
+            case 0x05: digit = 4; break;
+            case 0x06: digit = 5; break;
+            case 0x07: digit = 6; break;
+            case 0x08: digit = 7; break;
+            case 0x09: digit = 8; break;
+            case 0x0A: digit = 9; break;
+            case 0x4F: digit = 1; isNumpadScan = true; break;
+            case 0x50: digit = 2; isNumpadScan = true; break;
+            case 0x51: digit = 3; isNumpadScan = true; break;
+            case 0x4B: digit = 4; isNumpadScan = true; break;
+            case 0x4C: digit = 5; isNumpadScan = true; break;
+            case 0x4D: digit = 6; isNumpadScan = true; break;
+            case 0x47: digit = 7; isNumpadScan = true; break;
+            case 0x48: digit = 8; isNumpadScan = true; break;
+            case 0x49: digit = 9; isNumpadScan = true; break;
+            default: break;
+        }
+    }
+
+    // Windows keyboard driver temporarily clears Shift state on Shift+Numpad when NumLock is ON
+    // and translates VK_NUMPAD1..9 into VK_END/VK_DOWN/VK_NEXT/VK_CLEAR/etc.
+    if (isNumpadScan && ((GetKeyState(VK_NUMLOCK) & 1) != 0)) {
+        mod |= MOD_SHIFT;
+    }
+
+    if (digit > 0) {
+        if (g_gridCloneCols == 0 && mod == gridMod) {
+            g_gridCloneCols = digit;
+            g_gridCloneTick = GetTickCount64();
+            PluginLog("[WH_KEYBOARD] Grid Clone 1st digit (cols) = %d", digit);
+            if (hPanel && IsWindow(hPanel)) {
+                char statusBuf[96];
+                snprintf(statusBuf, sizeof(statusBuf), "Grid Clone: %d x ? (press 2nd digit 1-9)", digit);
+                SetDlgItemTextA(hPanel, IDC_STATIC_STATUS, statusBuf);
+            }
+            return true;
+        } else if (g_gridCloneCols > 0 && (mod == gridMod || mod == 0)) {
+            int cols = g_gridCloneCols;
+            int rows = digit;
+            g_gridCloneCols = 0;
+            PluginLog("[WH_KEYBOARD] Grid Clone 2nd digit (rows) = %d -> ExecuteGridClone(%d, %d)", rows, cols, rows);
+            MakeCropMarksAIPlugin::GetInstance().ExecuteGridClone(cols, rows);
+            return true;
+        }
+    }
+
+    return false;
+}
+
+static LRESULT CALLBACK ThreadKeyboardProc(int nCode, WPARAM wParam, LPARAM lParam) {
+    if (nCode == HC_ACTION) {
+        bool isKeyUp = ((lParam & (1LL << 31)) != 0);
+        if (!isKeyUp && !ConfigManager::GetInstance().IsDialogActive() && !ConfigManager::GetInstance().IsPluginDisabled()) {
+            HWND hFocus = GetFocus();
+            char cls[32] = { 0 };
+            if (hFocus) GetClassNameA(hFocus, cls, sizeof(cls));
+            bool isEdit = (_stricmp(cls, "Edit") == 0 || _stricmp(cls, "RichEdit") == 0);
+            if (!isEdit) {
+                UINT vk = (UINT)wParam;
+                UINT scanCode = (UINT)((lParam >> 16) & 0xFF);
+                bool isExtended = (((lParam >> 24) & 1) != 0);
+                if (HandleGridCloneKey(vk, scanCode, isExtended, hFocus)) {
+                    return 1; // Consume key before Illustrator accelerators
+                }
+            }
+        }
+    }
+    return CallNextHookEx(g_hKbdHook, nCode, wParam, lParam);
+}
+
 static LRESULT CALLBACK KeyboardHookProc(int nCode, WPARAM wParam, LPARAM lParam) {
     if (nCode >= 0 && wParam == PM_REMOVE) {
         if (ConfigManager::GetInstance().IsDialogActive() || ConfigManager::GetInstance().IsPluginDisabled()) {
@@ -1090,10 +1205,13 @@ static LRESULT CALLBACK KeyboardHookProc(int nCode, WPARAM wParam, LPARAM lParam
 
             if (!isEdit) {
                 UINT vk = (UINT)pMsg->wParam;
+                auto isKeyDown = [](int vkey) -> bool {
+                    return ((GetKeyState(vkey) & 0x8000) != 0) || ((GetAsyncKeyState(vkey) & 0x8000) != 0);
+                };
                 UINT mod = 0;
-                if ((GetAsyncKeyState(VK_CONTROL) & 0x8000) != 0) mod |= MOD_CONTROL;
-                if ((GetAsyncKeyState(VK_MENU) & 0x8000) != 0)    mod |= MOD_ALT;
-                if ((GetAsyncKeyState(VK_SHIFT) & 0x8000) != 0)   mod |= MOD_SHIFT;
+                if (isKeyDown(VK_CONTROL) || isKeyDown(VK_LCONTROL) || isKeyDown(VK_RCONTROL)) mod |= MOD_CONTROL;
+                if (isKeyDown(VK_MENU)    || isKeyDown(VK_LMENU)    || isKeyDown(VK_RMENU))    mod |= MOD_ALT;
+                if (isKeyDown(VK_SHIFT)   || isKeyDown(VK_LSHIFT)   || isKeyDown(VK_RSHIFT))   mod |= MOD_SHIFT;
 
                 auto& cfg = ConfigManager::GetInstance();
                 if (cfg.MatchHotkey(cfg.GetOpenUiHotkey(), vk, mod)) {
@@ -1589,11 +1707,16 @@ SPErr MakeCropMarksAIPlugin::StartupPlugin(void* message) {
                                  kAIDocumentOpenedNotifier, &m_hDocOpenedNotifier);
     }
 
-    // 4. Install thread-level keyboard hook
+    // 4. Install thread-level keyboard hooks
     if (!g_hKeyHook) {
         g_hKeyHook = SetWindowsHookExW(WH_GETMESSAGE, KeyboardHookProc, NULL, GetCurrentThreadId());
-        PluginLog("  [SetWindowsHookExW] Keyboard hook installed: %p (threadId=%u)",
+        PluginLog("  [SetWindowsHookExW] WH_GETMESSAGE hook installed: %p (threadId=%u)",
                   g_hKeyHook, GetCurrentThreadId());
+    }
+    if (!g_hKbdHook) {
+        g_hKbdHook = SetWindowsHookExW(WH_KEYBOARD, ThreadKeyboardProc, NULL, GetCurrentThreadId());
+        PluginLog("  [SetWindowsHookExW] WH_KEYBOARD hook installed: %p (threadId=%u)",
+                  g_hKbdHook, GetCurrentThreadId());
     }
 
     UpdateUI();
@@ -1631,6 +1754,10 @@ SPErr MakeCropMarksAIPlugin::Notify(void* message) {
 SPErr MakeCropMarksAIPlugin::ShutdownPlugin(void* message) {
     PluginLog("[MakeCropMarksAIPlugin] ShutdownPlugin starting...");
 
+    if (g_hKbdHook) {
+        UnhookWindowsHookEx(g_hKbdHook);
+        g_hKbdHook = NULL;
+    }
     if (g_hKeyHook) {
         UnhookWindowsHookEx(g_hKeyHook);
         g_hKeyHook = NULL;
@@ -2581,6 +2708,23 @@ void MakeCropMarksAIPlugin::ExecuteQuickApply() {
         SetDlgItemTextA(m_hPanelDlg, IDC_STATIC_STATUS, res.message.c_str());
     }
     PluginLog("[ExecuteQuickApply] DONE (msg=%s)", res.message.c_str());
+}
+
+void MakeCropMarksAIPlugin::ExecuteGridClone(int cols, int rows) {
+    PluginLog("[ExecuteGridClone] START (%dx%d)", cols, rows);
+    AppContext appContext(m_pluginRef);
+
+    int boundsMode = ConfigManager::GetInstance().GetActiveParams().boundsMode;
+    if (m_hPanelDlg && IsWindow(m_hPanelDlg)) {
+        int bSel = (int)SendDlgItemMessage(m_hPanelDlg, IDC_CMB_BOUNDS, CB_GETCURSEL, 0, 0);
+        if (bSel == 0 || bSel == 1) boundsMode = bSel;
+    }
+
+    CropMarkResult res = CropMarkEngine::GetInstance().CloneSelectionGrid(cols, rows, boundsMode);
+    if (m_hPanelDlg && IsWindow(m_hPanelDlg)) {
+        SetDlgItemTextA(m_hPanelDlg, IDC_STATIC_STATUS, res.message.c_str());
+    }
+    PluginLog("[ExecuteGridClone] DONE (msg=%s)", res.message.c_str());
 }
 
 void MakeCropMarksAIPlugin::TogglePanel() {

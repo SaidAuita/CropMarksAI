@@ -36,6 +36,7 @@ public:
     void PopulateUIFromParams(const CropMarkParams& params);
     void ExecuteCreateMarks();
     void ExecuteQuickApply();
+    void ExecuteGridClone(int cols, int rows);
     void TogglePanel();
 
     // Tab Management

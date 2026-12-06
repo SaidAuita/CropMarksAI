@@ -3,7 +3,7 @@
 [![Adobe Illustrator](https://img.shields.io/badge/Adobe%20Illustrator-CC%202020%20--%202026%2B-FF9A00?style=for-the-badge&logo=adobeillustrator&logoColor=white)](https://www.adobe.com/products/illustrator.html)
 [![Language](https://img.shields.io/badge/Language-C%2B%2B17-00599C?style=for-the-badge&logo=c%2B%2B&logoColor=white)](https://isocpp.org/)
 [![Platform](https://img.shields.io/badge/Platform-Windows%20x64-blue?style=for-the-badge&logo=windows&logoColor=white)](https://microsoft.com)
-[![Version](https://img.shields.io/badge/Version-v1.38-success?style=for-the-badge)](https://github.com/SaidAuita/CropMarksAI/releases)
+[![Version](https://img.shields.io/badge/Version-v1.39-success?style=for-the-badge)](https://github.com/SaidAuita/CropMarksAI/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg?style=for-the-badge)](LICENSE)
 
 > **High-performance native C++ prepress plugin (`.aip`) for Adobe Illustrator (CC 2020 – 2026+ x64).**  
@@ -24,8 +24,22 @@
 
 > [!TIP]
 > ### 📥 Download Latest Release
-> **[CropMarksAI_Plugin_v1.38.zip](https://github.com/SaidAuita/CropMarksAI/releases/download/v1.38/CropMarksAI_Plugin_v1.38.zip)** *(Direct ZIP package with one-click installer)*  
-> Full release notes & assets: **[Release v1.38](https://github.com/SaidAuita/CropMarksAI/releases/tag/v1.38)**
+> **[CropMarksAI_Plugin_v1.39.zip](https://github.com/SaidAuita/CropMarksAI/releases/download/v1.39/CropMarksAI_Plugin_v1.39.zip)** *(Direct ZIP package with one-click installer)*  
+> Full release notes & assets: **[Release v1.39](https://github.com/SaidAuita/CropMarksAI/releases/tag/v1.39)**
+
+### ✨ What's New in v1.39
+- **Instant Grid Cloning Hotkey Mode (`Ctrl+Alt` + 2 digits, customizable)**:
+  - Rapidly clone any selected object or group into a tight imposition grid directly on the artboard in <1 ms: hold **`Ctrl + Alt`** (or your custom modifier, e.g. **`Shift`**, configured in `Settings & Hotkeys`) and press two digits (`1–9` on main keyboard or Numpad) — **1st digit = columns** (left-to-right), **2nd digit = rows** (top-to-bottom). Example: **`Ctrl + Alt + 3 + 5`** creates a **3×5** grid.
+  - Uses exact `Geometric` / `Visible` bounds (including clipping masks), keeps all created clones selected so you can immediately hit `Shift+F4` to add crop marks, and supports single-step `Ctrl+Z` Undo.
+
+  <p align="center">
+    <img src="images/CropMarksAI_05.png" alt="CropMarksAI Grid Clone Mode (Ctrl+Alt + 3 + 5)" width="640"><br/>
+    <em>Instant Grid Cloning: hold modifier + 2 digits (cols, rows) — supports both main keyboard & Numpad</em>
+  </p>
+
+- **Fixed `Short centered strip` vs `Full side length` Color Bars**:
+  - `Short centered strip` now draws exactly one set of color patches centered along the available side length instead of repeating across the full side.
+  - `Full side length` continues filling the entire side with customizable repeat gap.
 
 ### ✨ What's New in v1.38
 - **Full Backward Compatibility (Illustrator CC 2020 – 2025)**:
@@ -216,8 +230,22 @@ Special thanks to **Sergey Anosov** for his foundational prepress scripting work
 
 > [!TIP]
 > ### 📥 Скачать последнюю версию плагина
-> **[CropMarksAI_Plugin_v1.38.zip](https://github.com/SaidAuita/CropMarksAI/releases/download/v1.38/CropMarksAI_Plugin_v1.38.zip)** *(Прямая загрузка архива с автоматическим установщиком)*  
-> Страница релиза и список изменений: **[Релиз v1.38](https://github.com/SaidAuita/CropMarksAI/releases/tag/v1.38)**
+> **[CropMarksAI_Plugin_v1.39.zip](https://github.com/SaidAuita/CropMarksAI/releases/download/v1.39/CropMarksAI_Plugin_v1.39.zip)** *(Прямая загрузка архива с автоматическим установщиком)*  
+> Страница релиза и список изменений: **[Релиз v1.39](https://github.com/SaidAuita/CropMarksAI/releases/tag/v1.39)**
+
+### ✨ Что нового в v1.39
+- **Режим быстрого клонирования по сетке (`Ctrl+Alt` + 2 цифры, настраиваемый хоткей)**:
+  - Мгновенно раскладывает выделенный объект или группу в плотную сетку спуска менее чем за 1 мс: удерживая **`Ctrl + Alt`** (или любой выбранный модификатор, например **`Shift`**, настраивается в `Settings & Hotkeys`), введите две цифры (`1–9` на основной клавиатуре или Numpad) — **1-я цифра = колонки** (слева направо), **2-я цифра = ряды** (сверху вниз). Пример: **`Ctrl + Alt + 3 + 5`** создаст сетку **3×5**.
+  - Шаг вычисляется строго по габаритам (`Geometric` / `Visible`, с учётом обтравочных масок), все созданные клоны остаются выделенными (можно сразу нажать `Shift+F4` для простановки меток), а вся сетка отменяется одним `Ctrl+Z`.
+
+  <p align="center">
+    <img src="images/CropMarksAI_05.png" alt="Режим клонирования по сетке CropMarksAI (Ctrl+Alt + 3 + 5)" width="640"><br/>
+    <em>Быстрое клонирование по сетке: модификатор + 2 цифры (колонки и ряды) на основной клавиатуре и Numpad</em>
+  </p>
+
+- **Исправление режимов длины шкал (`Short centered strip` vs `Full side length`)**:
+  - Режим `Short centered strip` теперь рисует ровно один комплект плашек, строго отцентрированный по середине стороны (без повторения на всю длину).
+  - Режим `Full side length` продолжает заполнять всю доступную длину стороны с заданным зазором `Gap`.
 
 ### ✨ Что нового в v1.38
 - **Полная обратная совместимость с Adobe Illustrator CC 2020 – 2025**:

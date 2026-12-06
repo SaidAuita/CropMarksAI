@@ -1064,8 +1064,25 @@ static int CreateColorBarStrip(
     const double stepSizePt = isHorizontal ? patchWidthPt : patchHeightPt;
     const double crossSizePt = isHorizontal ? patchHeightPt : patchWidthPt;
 
-    int maxLoops = 2000;
-    while (!reachedLimit && --maxLoops > 0) {
+    // Short centered strip: draw a single pass centered along the available side
+    const bool isShortCentered = (length == kColorBarShort);
+    if (isShortCentered) {
+        const double singleStripLenPt = (double)patchSequence.size() * stepSizePt;
+        if (isHorizontal) {
+            const double availLenPt = limitCoordPt - startX;
+            if (availLenPt > singleStripLenPt) {
+                startX += (availLenPt - singleStripLenPt) * 0.5;
+            }
+        } else {
+            const double availLenPt = startY - limitCoordPt;
+            if (availLenPt > singleStripLenPt) {
+                startY -= (availLenPt - singleStripLenPt) * 0.5;
+            }
+        }
+    }
+
+    int maxLoops = isShortCentered ? 1 : 2000;
+    while (!reachedLimit && --maxLoops >= 0) {
         for (size_t p = 0; p < patchSequence.size(); ++p) {
             double px = isHorizontal ? (startX + currentOffset) : startX;
             double py = isHorizontal ? startY : (startY - currentOffset);
@@ -2192,5 +2209,143 @@ CropMarkResult CropMarkEngine::CreateCropMarks(const CropMarkParams& params) {
     res.message = msgBuf;
 
     PluginLog("[CropMarkEngine] %s", res.message.c_str());
+    return res;
+}
+
+CropMarkResult CropMarkEngine::CloneSelectionGrid(int cols, int rows, int boundsMode) {
+    CropMarkResult res;
+    auto startTime = std::chrono::high_resolution_clock::now();
+
+    if (cols < 1) cols = 1;
+    if (rows < 1) rows = 1;
+    if (cols == 1 && rows == 1) {
+        res.success = true;
+        res.message = "Grid 1x1: no clones needed.";
+        return res;
+    }
+
+    if (!sAIArt || !sAIMatchingArt || !sAITransformArt) {
+        res.message = "Required Illustrator SDK suites not available.";
+        return res;
+    }
+
+    AIDocumentHandle doc = nullptr;
+    if (sAIDocument) sAIDocument->GetDocument(&doc);
+    if (!doc && sAIDocumentList) {
+        ai::int32 docCount = 0;
+        if (sAIDocumentList->Count(&docCount) == kNoErr && docCount > 0) {
+            AIDocumentHandle firstDoc = nullptr;
+            if (sAIDocumentList->GetNthDocument(&firstDoc, 0) == kNoErr && firstDoc) {
+                sAIDocumentList->Activate(firstDoc, true);
+                doc = firstDoc;
+            }
+        }
+    }
+    if (!doc) {
+        res.message = "No active document found.";
+        return res;
+    }
+
+    AIArtHandle** matches = nullptr;
+    ai::int32 artCount = 0;
+    AIErr err = sAIMatchingArt->GetSelectedArt(&matches, &artCount);
+    if (err != kNoErr || !matches || !(*matches) || artCount <= 0) {
+        res.message = "Please select at least one object to clone.";
+        return res;
+    }
+
+    std::vector<AIArtHandle> rawList;
+    rawList.reserve(artCount);
+    for (ai::int32 i = 0; i < artCount; ++i) {
+        AIArtHandle a = (*matches)[i];
+        if (!a || IsGuide(a)) continue;
+        rawList.push_back(a);
+    }
+
+    if (matches && sAIMdMemory) {
+        sAIMdMemory->MdMemoryDisposeHandle((AIMdMemoryHandle)matches);
+        matches = nullptr;
+    }
+
+    std::vector<AIArtHandle> selectedArts;
+    for (AIArtHandle a : rawList) {
+        if (IsLayerArt(a)) continue;
+        if (HasSelectedAncestor(a, rawList)) continue;
+        selectedArts.push_back(a);
+    }
+
+    if (selectedArts.empty()) {
+        res.message = "No valid objects selected for grid cloning.";
+        return res;
+    }
+
+    // Compute union bounding box of the selection
+    AIRealRect unionBounds = { 0, 0, 0, 0 };
+    bool hasBounds = false;
+    for (AIArtHandle a : selectedArts) {
+        AIRealRect b = GetObjectBounds(a, boundsMode);
+        if (std::abs(b.right - b.left) <= 0.0001 && std::abs(b.top - b.bottom) <= 0.0001) continue;
+        if (!hasBounds) {
+            unionBounds = b;
+            hasBounds = true;
+        } else {
+            if (b.left   < unionBounds.left)   unionBounds.left   = b.left;
+            if (b.right  > unionBounds.right)  unionBounds.right  = b.right;
+            if (b.top    > unionBounds.top)    unionBounds.top    = b.top;
+            if (b.bottom < unionBounds.bottom) unionBounds.bottom = b.bottom;
+        }
+    }
+
+    const double stepX = unionBounds.right - unionBounds.left;
+    const double stepY = unionBounds.top - unionBounds.bottom;
+    if (!hasBounds || stepX <= 0.001 || stepY <= 0.001) {
+        res.message = "Selected objects have zero bounds.";
+        return res;
+    }
+
+    if (sAIUndo) {
+        sAIUndo->SetUndoTextUS(ai::UnicodeString("Undo Grid Clone"), ai::UnicodeString("Redo Grid Clone"));
+    }
+
+    const ai::int32 transformFlags =
+        kTransformObjects | kTransformFillPatterns | kTransformFillGradients |
+        kTransformStrokePatterns;
+
+    int clonesCreated = 0;
+    for (int r = 0; r < rows; ++r) {
+        for (int c = 0; c < cols; ++c) {
+            if (r == 0 && c == 0) continue;
+
+            AIRealMatrix mat;
+            mat.a  = 1.0f;
+            mat.b  = 0.0f;
+            mat.c  = 0.0f;
+            mat.d  = 1.0f;
+            mat.tx = (AIReal)(c * stepX);
+            mat.ty = (AIReal)(-r * stepY);
+
+            for (AIArtHandle srcArt : selectedArts) {
+                AIArtHandle dupArt = nullptr;
+                AIErr dupErr = sAIArt->DuplicateArt(srcArt, kPlaceAbove, srcArt, &dupArt);
+                if (dupErr == kNoErr && dupArt) {
+                    sAITransformArt->TransformArt(dupArt, &mat, 1.0f, transformFlags);
+                    sAIArt->SetArtUserAttr(dupArt, kArtSelected, kArtSelected);
+                    clonesCreated++;
+                }
+            }
+        }
+    }
+
+    auto endTime = std::chrono::high_resolution_clock::now();
+    res.elapsedMs = std::chrono::duration<double, std::milli>(endTime - startTime).count();
+    res.success = true;
+    res.marksCount = clonesCreated;
+    res.objectsCount = (int)selectedArts.size();
+
+    char msgBuf[256];
+    snprintf(msgBuf, sizeof(msgBuf), "Cloned selection into %dx%d grid (%d clones) in %.2f ms",
+             cols, rows, clonesCreated, res.elapsedMs);
+    res.message = msgBuf;
+    PluginLog("[CropMarkEngine::CloneSelectionGrid] %s", res.message.c_str());
     return res;
 }
