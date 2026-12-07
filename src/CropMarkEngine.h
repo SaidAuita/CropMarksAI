@@ -178,6 +178,7 @@ struct CropMarkResult {
     int objectsCount = 0;
     double elapsedMs = 0.0;
     std::string message;
+    std::vector<AIArtHandle> createdTopArts;
 };
 
 class CropMarkEngine {
@@ -186,6 +187,7 @@ public:
 
     CropMarkResult CreateCropMarks(const CropMarkParams& params);
     CropMarkResult CloneSelectionGrid(int cols, int rows, int boundsMode);
+    CropMarkResult AutoImposeAndMarks(const CropMarkParams& params, double safeMarginMm, bool autoRotate, bool groupAndCenter);
 
     static AIRealRect GetObjectBounds(AIArtHandle art, int boundsMode);
     static bool IsClippingMask(AIArtHandle art, AIArtHandle* outClipPath);

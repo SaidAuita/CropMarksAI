@@ -53,7 +53,11 @@ ConfigManager& ConfigManager::GetInstance() {
 ConfigManager::ConfigManager() {
     m_openUiHotkey = { VK_F4, MOD_CONTROL };                 // Ctrl + F4
     m_quickApplyHotkey = { VK_F4, MOD_CONTROL | MOD_SHIFT }; // Ctrl + Shift + F4
+    m_autoImposeHotkey = { VK_F5, MOD_ALT };                 // Alt + F5
     m_gridCloneModifiers = MOD_CONTROL | MOD_ALT;            // Ctrl + Alt (+ 2 digits)
+    m_autoImposeMarginMm = 20.0;                             // 20 mm total safe margin (W & H)
+    m_autoImposeGroupCenter = true;                          // Group all & center on artboard
+    m_autoImposeAutoRotate = true;                           // Auto-rotate 90 deg for max fit
     m_disabled = false;
     m_activePresetIndex = 0;
 
@@ -455,6 +459,15 @@ void ConfigManager::Load() {
 
     m_gridCloneModifiers = (UINT)GetPrivateProfileIntA("Hotkeys", "GridClone_Mod", MOD_CONTROL | MOD_ALT, ini.c_str());
 
+    m_autoImposeHotkey.vkCode = (UINT)GetPrivateProfileIntA("Hotkeys", "AutoImpose_VK", VK_F5, ini.c_str());
+    m_autoImposeHotkey.modifiers = (UINT)GetPrivateProfileIntA("Hotkeys", "AutoImpose_Mod", MOD_ALT, ini.c_str());
+    char imposeBuf[64] = { 0 };
+    GetPrivateProfileStringA("AutoImpose", "SafeMarginMm", "20.0", imposeBuf, sizeof(imposeBuf), ini.c_str());
+    m_autoImposeMarginMm = atof(imposeBuf);
+    if (m_autoImposeMarginMm < 0.0) m_autoImposeMarginMm = 0.0;
+    m_autoImposeGroupCenter = (GetPrivateProfileIntA("AutoImpose", "GroupAndCenter", 1, ini.c_str()) != 0);
+    m_autoImposeAutoRotate = (GetPrivateProfileIntA("AutoImpose", "AutoRotate", 1, ini.c_str()) != 0);
+
     m_disabled = (GetPrivateProfileIntA("General", "Disabled", 0, ini.c_str()) != 0);
     m_activePresetIndex = GetPrivateProfileIntA("General", "ActivePresetIndex", 0, ini.c_str());
     if (m_activePresetIndex < 0 || m_activePresetIndex >= 8) m_activePresetIndex = 0;
@@ -517,6 +530,16 @@ void ConfigManager::Save() {
     WritePrivateProfileStringA("Hotkeys", "QuickApply_Mod", std::to_string(m_quickApplyHotkey.modifiers).c_str(), ini.c_str());
 
     WritePrivateProfileStringA("Hotkeys", "GridClone_Mod", std::to_string(m_gridCloneModifiers).c_str(), ini.c_str());
+
+    WritePrivateProfileStringA("Hotkeys", "AutoImpose_VK", std::to_string(m_autoImposeHotkey.vkCode).c_str(), ini.c_str());
+    WritePrivateProfileStringA("Hotkeys", "AutoImpose_Mod", std::to_string(m_autoImposeHotkey.modifiers).c_str(), ini.c_str());
+    {
+        char impBuf[64];
+        snprintf(impBuf, sizeof(impBuf), "%.2f", m_autoImposeMarginMm);
+        WritePrivateProfileStringA("AutoImpose", "SafeMarginMm", impBuf, ini.c_str());
+        WritePrivateProfileStringA("AutoImpose", "GroupAndCenter", m_autoImposeGroupCenter ? "1" : "0", ini.c_str());
+        WritePrivateProfileStringA("AutoImpose", "AutoRotate", m_autoImposeAutoRotate ? "1" : "0", ini.c_str());
+    }
 
     WritePrivateProfileStringA("General", "Disabled", m_disabled ? "1" : "0", ini.c_str());
     WritePrivateProfileStringA("General", "ActivePresetIndex", std::to_string(m_activePresetIndex).c_str(), ini.c_str());
@@ -604,13 +627,22 @@ bool ConfigManager::MatchHotkey(const HotkeyConfig& hk, UINT vkCode, UINT curren
 #define IDC_CMB_LAYER_ORDER  1011
 #define IDC_CMB_BAR_LENGTH   1012
 #define IDC_CMB_CROSS_ORDER  1014
-#define IDC_CHK_DOC_INFO     1015
-#define IDC_MOD_GRIDCLONE    1016
+#define IDC_CHK_DOC_INFO           1015
+#define IDC_MOD_GRIDCLONE          1016
+#define IDC_MOD_AUTOIMPOSE         1017
+#define IDC_KEY_AUTOIMPOSE         1018
+#define IDC_EDT_AUTOIMPOSE_MARGIN  1019
+#define IDC_CHK_AUTOIMPOSE_CENTER  1020
+#define IDC_CHK_AUTOIMPOSE_ROTATE  1021
 
 struct DlgData {
     HotkeyConfig openUiHk;
     HotkeyConfig quickHk;
+    HotkeyConfig autoImposeHk;
     UINT gridCloneMod;
+    double autoImposeMarginMm;
+    bool autoImposeGroupCenter;
+    bool autoImposeAutoRotate;
     bool disabled;
     int cropMarksLayerOrder;
     int crossMarksLayerOrder;
@@ -632,6 +664,8 @@ static void PopulateSettingsControls(HWND hDlg) {
     HWND hModQuick = GetDlgItem(hDlg, IDC_MOD_QUICK);
     HWND hKeyQuick = GetDlgItem(hDlg, IDC_KEY_QUICK);
     HWND hModGrid = GetDlgItem(hDlg, IDC_MOD_GRIDCLONE);
+    HWND hModImpose = GetDlgItem(hDlg, IDC_MOD_AUTOIMPOSE);
+    HWND hKeyImpose = GetDlgItem(hDlg, IDC_KEY_AUTOIMPOSE);
 
     for (const auto& m : g_supportedMods) {
         SendMessageA(hModOpen, CB_ADDSTRING, 0, (LPARAM)m.name);
@@ -639,11 +673,17 @@ static void PopulateSettingsControls(HWND hDlg) {
         if (hModGrid) {
             SendMessageA(hModGrid, CB_ADDSTRING, 0, (LPARAM)(m.mod == 0 ? "Disabled" : m.name));
         }
+        if (hModImpose) {
+            SendMessageA(hModImpose, CB_ADDSTRING, 0, (LPARAM)m.name);
+        }
     }
 
     for (const auto& k : g_supportedKeys) {
         SendMessageA(hKeyOpen, CB_ADDSTRING, 0, (LPARAM)k.name);
         SendMessageA(hKeyQuick, CB_ADDSTRING, 0, (LPARAM)k.name);
+        if (hKeyImpose) {
+            SendMessageA(hKeyImpose, CB_ADDSTRING, 0, (LPARAM)k.name);
+        }
     }
 
     auto selectMod = [](HWND h, UINT mod) {
@@ -675,6 +715,19 @@ static void PopulateSettingsControls(HWND hDlg) {
     if (hModGrid) {
         selectMod(hModGrid, g_dlgData.gridCloneMod);
     }
+    if (hModImpose) {
+        selectMod(hModImpose, g_dlgData.autoImposeHk.modifiers);
+    }
+    if (hKeyImpose) {
+        selectKey(hKeyImpose, g_dlgData.autoImposeHk.vkCode);
+    }
+    {
+        char mbuf[32];
+        snprintf(mbuf, sizeof(mbuf), "%.1f", g_dlgData.autoImposeMarginMm);
+        SetDlgItemTextA(hDlg, IDC_EDT_AUTOIMPOSE_MARGIN, mbuf);
+    }
+    CheckDlgButton(hDlg, IDC_CHK_AUTOIMPOSE_CENTER, g_dlgData.autoImposeGroupCenter ? BST_CHECKED : BST_UNCHECKED);
+    CheckDlgButton(hDlg, IDC_CHK_AUTOIMPOSE_ROTATE, g_dlgData.autoImposeAutoRotate ? BST_CHECKED : BST_UNCHECKED);
 
     HWND hCmbLayer = GetDlgItem(hDlg, IDC_CMB_LAYER_ORDER);
     if (hCmbLayer) {
@@ -756,7 +809,29 @@ static LRESULT CALLBACK SettingsDlgProc(HWND hwnd, UINT msg, WPARAM wParam, LPAR
                     }
                 }
 
+                HWND hModImpose = GetDlgItem(hwnd, IDC_MOD_AUTOIMPOSE);
+                HWND hKeyImpose = GetDlgItem(hwnd, IDC_KEY_AUTOIMPOSE);
+                if (hModImpose) {
+                    int idxModImp = (int)SendMessage(hModImpose, CB_GETCURSEL, 0, 0);
+                    if (idxModImp >= 0 && idxModImp < (int)(sizeof(g_supportedMods) / sizeof(g_supportedMods[0]))) {
+                        g_dlgData.autoImposeHk.modifiers = g_supportedMods[idxModImp].mod;
+                    }
+                }
+                if (hKeyImpose) {
+                    int idxKeyImp = (int)SendMessage(hKeyImpose, CB_GETCURSEL, 0, 0);
+                    if (idxKeyImp >= 0 && idxKeyImp < (int)(sizeof(g_supportedKeys) / sizeof(g_supportedKeys[0]))) {
+                        g_dlgData.autoImposeHk.vkCode = g_supportedKeys[idxKeyImp].vk;
+                    }
+                }
+
                 char buf[64];
+                if (GetDlgItemTextA(hwnd, IDC_EDT_AUTOIMPOSE_MARGIN, buf, sizeof(buf)) > 0) {
+                    double v = atof(buf);
+                    if (v < 0.0) v = 0.0;
+                    g_dlgData.autoImposeMarginMm = v;
+                }
+                g_dlgData.autoImposeGroupCenter = (IsDlgButtonChecked(hwnd, IDC_CHK_AUTOIMPOSE_CENTER) == BST_CHECKED);
+                g_dlgData.autoImposeAutoRotate = (IsDlgButtonChecked(hwnd, IDC_CHK_AUTOIMPOSE_ROTATE) == BST_CHECKED);
                 if (GetDlgItemTextA(hwnd, IDC_EDT_BARS_OFFSET, buf, sizeof(buf)) > 0) {
                     g_dlgData.barsOffset = atof(buf);
                 }
@@ -793,7 +868,11 @@ static LRESULT CALLBACK SettingsDlgProc(HWND hwnd, UINT msg, WPARAM wParam, LPAR
             } else if (id == IDC_BTN_DEFAULTS) {
                 g_dlgData.openUiHk = { VK_F4, 0 };
                 g_dlgData.quickHk = { VK_F4, MOD_SHIFT };
+                g_dlgData.autoImposeHk = { VK_F5, MOD_ALT };
                 g_dlgData.gridCloneMod = MOD_CONTROL | MOD_ALT;
+                g_dlgData.autoImposeMarginMm = 20.0;
+                g_dlgData.autoImposeGroupCenter = true;
+                g_dlgData.autoImposeAutoRotate = true;
                 g_dlgData.disabled = false;
                 g_dlgData.cropMarksLayerOrder = kCropMarksAbovePatches;
                 g_dlgData.crossMarksLayerOrder = kCrossMarksAbovePatches;
@@ -814,6 +893,10 @@ static LRESULT CALLBACK SettingsDlgProc(HWND hwnd, UINT msg, WPARAM wParam, LPAR
                 SendMessage(hKeyQuick, CB_RESETCONTENT, 0, 0);
                 HWND hModGrid = GetDlgItem(hwnd, IDC_MOD_GRIDCLONE);
                 if (hModGrid) SendMessage(hModGrid, CB_RESETCONTENT, 0, 0);
+                HWND hModImpose = GetDlgItem(hwnd, IDC_MOD_AUTOIMPOSE);
+                HWND hKeyImpose = GetDlgItem(hwnd, IDC_KEY_AUTOIMPOSE);
+                if (hModImpose) SendMessage(hModImpose, CB_RESETCONTENT, 0, 0);
+                if (hKeyImpose) SendMessage(hKeyImpose, CB_RESETCONTENT, 0, 0);
 
                 PopulateSettingsControls(hwnd);
                 return 0;
@@ -872,7 +955,11 @@ bool ConfigManager::ShowSettingsDialog(HWND parentHwnd, float currentScale) {
 
     g_dlgData.openUiHk = m_openUiHotkey;
     g_dlgData.quickHk = m_quickApplyHotkey;
+    g_dlgData.autoImposeHk = m_autoImposeHotkey;
     g_dlgData.gridCloneMod = m_gridCloneModifiers;
+    g_dlgData.autoImposeMarginMm = m_autoImposeMarginMm;
+    g_dlgData.autoImposeGroupCenter = m_autoImposeGroupCenter;
+    g_dlgData.autoImposeAutoRotate = m_autoImposeAutoRotate;
     g_dlgData.disabled = m_disabled;
     g_dlgData.cropMarksLayerOrder = m_cropMarksLayerOrder;
     g_dlgData.crossMarksLayerOrder = m_crossMarksLayerOrder;
@@ -903,7 +990,7 @@ bool ConfigManager::ShowSettingsDialog(HWND parentHwnd, float currentScale) {
     }
 
     int clientW = S(360);
-    int clientH = S(432);
+    int clientH = S(528);
     RECT rc = { 0, 0, clientW, clientH };
     DWORD dwStyle = WS_POPUP | WS_CAPTION | WS_SYSMENU | WS_VISIBLE;
     DWORD dwExStyle = WS_EX_DLGMODALFRAME | WS_EX_TOPMOST;
@@ -957,8 +1044,8 @@ bool ConfigManager::ShowSettingsDialog(HWND parentHwnd, float currentScale) {
     };
 
     // UI Group: Hotkeys
-    HWND hGrp1 = CreateWindowExA(0, "BUTTON", " Keyboard Shortcuts ", WS_CHILD | WS_VISIBLE | BS_GROUPBOX,
-                                 S(10), S(8), clientW - S(20), S(136), hDlg, NULL, hInst, NULL);
+    HWND hGrp1 = CreateWindowExA(0, "BUTTON", " Keyboard Shortcuts & Auto Impose ", WS_CHILD | WS_VISIBLE | BS_GROUPBOX,
+                                 S(10), S(8), clientW - S(20), S(232), hDlg, NULL, hInst, NULL);
     SendMessage(hGrp1, WM_SETFONT, (WPARAM)g_hDlgFont, TRUE);
 
     makeStatic("1. Open / Toggle Panel:", S(20), S(26), S(140), S(18));
@@ -972,55 +1059,75 @@ bool ConfigManager::ShowSettingsDialog(HWND parentHwnd, float currentScale) {
     makeStatic("3. Grid Clone (+ 2 digits):", S(20), S(74), S(140), S(18));
     makeCombo(IDC_MOD_GRIDCLONE, S(164), S(72), S(166));
 
-    makeStatic("Hint: Hold modifier + 2 digits (cols, rows), e.g. Ctrl+Alt 3 5 = 3x5.", S(20), S(98), S(320), S(36));
+    makeStatic("4. Auto Impose + Marks:", S(20), S(98), S(140), S(18));
+    makeCombo(IDC_MOD_AUTOIMPOSE, S(164), S(96), S(84));
+    makeCombo(IDC_KEY_AUTOIMPOSE, S(252), S(96), S(78));
+
+    makeStatic("Safe margin total (mm):", S(20), S(124), S(144), S(18));
+    HWND hEdtMargin = CreateWindowExA(WS_EX_CLIENTEDGE, "EDIT", "20.0",
+                                      WS_CHILD | WS_VISIBLE | ES_AUTOHSCROLL | WS_TABSTOP,
+                                      S(164), S(122), S(60), S(20), hDlg, (HMENU)(INT_PTR)IDC_EDT_AUTOIMPOSE_MARGIN, hInst, NULL);
+    SendMessage(hEdtMargin, WM_SETFONT, (WPARAM)g_hDlgFont, TRUE);
+
+    HWND hChkCenter = CreateWindowExA(0, "BUTTON", "Auto Impose: group all & center on artboard",
+                                      WS_CHILD | WS_VISIBLE | BS_AUTOCHECKBOX | WS_TABSTOP,
+                                      S(20), S(148), clientW - S(40), S(20), hDlg, (HMENU)(INT_PTR)IDC_CHK_AUTOIMPOSE_CENTER, hInst, NULL);
+    SendMessage(hChkCenter, WM_SETFONT, (WPARAM)g_hDlgFont, TRUE);
+
+    HWND hChkRotate = CreateWindowExA(0, "BUTTON", "Auto Impose: auto-rotate 90 deg for max fit",
+                                      WS_CHILD | WS_VISIBLE | BS_AUTOCHECKBOX | WS_TABSTOP,
+                                      S(20), S(170), clientW - S(40), S(20), hDlg, (HMENU)(INT_PTR)IDC_CHK_AUTOIMPOSE_ROTATE, hInst, NULL);
+    SendMessage(hChkRotate, WM_SETFONT, (WPARAM)g_hDlgFont, TRUE);
+
+    makeStatic("Hint: Grid Clone = modifier + 2 digits (cols, rows), e.g. Ctrl+Alt 3 5.", S(20), S(194), S(320), S(34));
 
     // UI Group: Prepress Elements & Standards
     HWND hGrpPrepress = CreateWindowExA(0, "BUTTON", " Prepress Elements & Standards ",
                                         WS_CHILD | WS_VISIBLE | BS_GROUPBOX,
-                                        S(10), S(150), clientW - S(20), S(180), hDlg, NULL, hInst, NULL);
+                                        S(10), S(246), clientW - S(20), S(180), hDlg, NULL, hInst, NULL);
     SendMessage(hGrpPrepress, WM_SETFONT, (WPARAM)g_hDlgFont, TRUE);
 
-    makeStatic("Crop marks:", S(20), S(170), S(135), S(18));
-    makeCombo(IDC_CMB_LAYER_ORDER, S(160), S(168), S(180));
+    makeStatic("Crop marks:", S(20), S(266), S(135), S(18));
+    makeCombo(IDC_CMB_LAYER_ORDER, S(160), S(264), S(180));
 
-    makeStatic("Registration marks:", S(20), S(196), S(135), S(18));
-    makeCombo(IDC_CMB_CROSS_ORDER, S(160), S(194), S(180));
+    makeStatic("Registration marks:", S(20), S(292), S(135), S(18));
+    makeCombo(IDC_CMB_CROSS_ORDER, S(160), S(290), S(180));
 
-    makeStatic("Scale type:", S(20), S(222), S(135), S(18));
-    makeCombo(IDC_CMB_BAR_LENGTH, S(160), S(220), S(180));
+    makeStatic("Scale type:", S(20), S(318), S(135), S(18));
+    makeCombo(IDC_CMB_BAR_LENGTH, S(160), S(316), S(180));
 
-    makeStatic("Bars offset (mm):", S(20), S(248), S(96), S(18));
+    makeStatic("Bars offset (mm):", S(20), S(344), S(96), S(18));
     HWND hEdtBars = CreateWindowExA(WS_EX_CLIENTEDGE, "EDIT", "0.0",
                                     WS_CHILD | WS_VISIBLE | ES_AUTOHSCROLL | WS_TABSTOP,
-                                    S(118), S(246), S(46), S(20), hDlg, (HMENU)(INT_PTR)IDC_EDT_BARS_OFFSET, hInst, NULL);
+                                    S(118), S(342), S(46), S(20), hDlg, (HMENU)(INT_PTR)IDC_EDT_BARS_OFFSET, hInst, NULL);
     SendMessage(hEdtBars, WM_SETFONT, (WPARAM)g_hDlgFont, TRUE);
 
-    makeStatic("Cross offset:", S(174), S(248), S(78), S(18));
+    makeStatic("Cross offset:", S(174), S(344), S(78), S(18));
     HWND hEdtCross = CreateWindowExA(WS_EX_CLIENTEDGE, "EDIT", "0.0",
                                      WS_CHILD | WS_VISIBLE | ES_AUTOHSCROLL | WS_TABSTOP,
-                                     S(254), S(246), S(54), S(20), hDlg, (HMENU)(INT_PTR)IDC_EDT_CROSS_OFFSET, hInst, NULL);
+                                     S(254), S(342), S(54), S(20), hDlg, (HMENU)(INT_PTR)IDC_EDT_CROSS_OFFSET, hInst, NULL);
     SendMessage(hEdtCross, WM_SETFONT, (WPARAM)g_hDlgFont, TRUE);
 
     HWND hChkDocInfo = CreateWindowExA(0, "BUTTON", "Document info (Name, Date, Time - 5pt above bar)",
                                        WS_CHILD | WS_VISIBLE | BS_AUTOCHECKBOX | WS_TABSTOP,
-                                       S(20), S(274), clientW - S(40), S(20), hDlg, (HMENU)(INT_PTR)IDC_CHK_DOC_INFO, hInst, NULL);
+                                       S(20), S(370), clientW - S(40), S(20), hDlg, (HMENU)(INT_PTR)IDC_CHK_DOC_INFO, hInst, NULL);
     SendMessage(hChkDocInfo, WM_SETFONT, (WPARAM)g_hDlgFont, TRUE);
 
-    makeStatic("Bars: +3mm from 1st crop, stops -3mm before last crop.", S(20), S(298), S(310), S(26));
+    makeStatic("Bars: +3mm from 1st crop, stops -3mm before last crop.", S(20), S(394), S(310), S(26));
 
     // UI Group: General / Status
     HWND hGrp2 = CreateWindowExA(0, "BUTTON", " Status ", WS_CHILD | WS_VISIBLE | BS_GROUPBOX,
-                                 S(10), S(336), clientW - S(20), S(48), hDlg, NULL, hInst, NULL);
+                                 S(10), S(432), clientW - S(20), S(48), hDlg, NULL, hInst, NULL);
     SendMessage(hGrp2, WM_SETFONT, (WPARAM)g_hDlgFont, TRUE);
 
     HWND hChkDis = CreateWindowExA(0, "BUTTON", "Disable plugin (disable all hotkeys)",
                                    WS_CHILD | WS_VISIBLE | BS_AUTOCHECKBOX | WS_TABSTOP,
-                                   S(20), S(354), clientW - S(40), S(20), hDlg, (HMENU)(INT_PTR)IDC_CHK_DISABLE, hInst, NULL);
+                                   S(20), S(450), clientW - S(40), S(20), hDlg, (HMENU)(INT_PTR)IDC_CHK_DISABLE, hInst, NULL);
     SendMessage(hChkDis, WM_SETFONT, (WPARAM)g_hDlgFont, TRUE);
 
     // Bottom Action Buttons
     int btnH = S(24);
-    int btnY = S(394);
+    int btnY = S(490);
     HWND hBtnDef = CreateWindowExA(0, "BUTTON", "Defaults", WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON | WS_TABSTOP,
                                    S(10), btnY, S(70), btnH, hDlg, (HMENU)(INT_PTR)IDC_BTN_DEFAULTS, hInst, NULL);
     HWND hBtnOk = CreateWindowExA(0, "BUTTON", "Save", WS_CHILD | WS_VISIBLE | BS_DEFPUSHBUTTON | WS_TABSTOP,
@@ -1057,7 +1164,11 @@ bool ConfigManager::ShowSettingsDialog(HWND parentHwnd, float currentScale) {
     if (g_dlgData.saved) {
         m_openUiHotkey = g_dlgData.openUiHk;
         m_quickApplyHotkey = g_dlgData.quickHk;
+        m_autoImposeHotkey = g_dlgData.autoImposeHk;
         m_gridCloneModifiers = g_dlgData.gridCloneMod;
+        m_autoImposeMarginMm = g_dlgData.autoImposeMarginMm;
+        m_autoImposeGroupCenter = g_dlgData.autoImposeGroupCenter;
+        m_autoImposeAutoRotate = g_dlgData.autoImposeAutoRotate;
         m_disabled = g_dlgData.disabled;
         m_cropMarksLayerOrder = g_dlgData.cropMarksLayerOrder;
         m_crossMarksLayerOrder = g_dlgData.crossMarksLayerOrder;
@@ -1126,7 +1237,12 @@ bool ConfigManager::ExportSettingsToFile(HWND parentHwnd, const std::string& fil
     out << "    \"openUiMod\": " << m_openUiHotkey.modifiers << ",\n";
     out << "    \"quickApplyVk\": " << m_quickApplyHotkey.vkCode << ",\n";
     out << "    \"quickApplyMod\": " << m_quickApplyHotkey.modifiers << ",\n";
-    out << "    \"gridCloneMod\": " << m_gridCloneModifiers << "\n";
+    out << "    \"gridCloneMod\": " << m_gridCloneModifiers << ",\n";
+    out << "    \"autoImposeVk\": " << m_autoImposeHotkey.vkCode << ",\n";
+    out << "    \"autoImposeMod\": " << m_autoImposeHotkey.modifiers << ",\n";
+    out << "    \"autoImposeMarginMm\": " << m_autoImposeMarginMm << ",\n";
+    out << "    \"autoImposeGroupCenter\": " << (m_autoImposeGroupCenter ? "true" : "false") << ",\n";
+    out << "    \"autoImposeAutoRotate\": " << (m_autoImposeAutoRotate ? "true" : "false") << "\n";
     out << "  },\n";
     out << "  \"prepress\": {\n";
     out << "    \"barsOffset\": " << m_barsOffset << ",\n";
@@ -1264,6 +1380,11 @@ bool ConfigManager::ImportSettingsFromFile(HWND parentHwnd, const std::string& f
 
     m_barsOffset = getDouble("barsOffset", m_barsOffset);
     m_gridCloneModifiers = (UINT)getInt("gridCloneMod", (int)m_gridCloneModifiers);
+    m_autoImposeHotkey.vkCode = (UINT)getInt("autoImposeVk", (int)m_autoImposeHotkey.vkCode);
+    m_autoImposeHotkey.modifiers = (UINT)getInt("autoImposeMod", (int)m_autoImposeHotkey.modifiers);
+    m_autoImposeMarginMm = getDouble("autoImposeMarginMm", m_autoImposeMarginMm);
+    m_autoImposeGroupCenter = getBool("autoImposeGroupCenter", m_autoImposeGroupCenter);
+    m_autoImposeAutoRotate = getBool("autoImposeAutoRotate", m_autoImposeAutoRotate);
     m_crossOffset = getDouble("crossOffset", m_crossOffset);
     m_barRepeatGap = getDouble("barRepeatGap", m_barRepeatGap);
     m_layerMode = getInt("layerMode", m_layerMode);

@@ -2039,12 +2039,16 @@ CropMarkResult CropMarkEngine::CreateCropMarks(const CropMarkParams& params) {
                     }
                 }
                 sAIArt->SetArtUserAttr(entireGroup, kArtSelected, 0);
+                res.createdTopArts.push_back(entireGroup);
             }
         } else if (params.groupMode == kGroupNone) {
             for (AIArtHandle m : groupMarks) {
                 sAIArt->ReorderArt(m, kPlaceBelow, marksGroup);
+                res.createdTopArts.push_back(m);
             }
             sAIArt->DisposeArt(marksGroup);
+        } else {
+            res.createdTopArts.push_back(marksGroup);
         }
 
     } else {
@@ -2186,12 +2190,16 @@ CropMarkResult CropMarkEngine::CreateCropMarks(const CropMarkParams& params) {
                         }
                     }
                     sAIArt->SetArtUserAttr(clusterGroup, kArtSelected, 0);
+                    res.createdTopArts.push_back(clusterGroup);
                 }
             } else if (params.groupMode == kGroupNone) {
                 for (AIArtHandle m : clusterMarks) {
                     sAIArt->ReorderArt(m, kPlaceBelow, marksGroup);
+                    res.createdTopArts.push_back(m);
                 }
                 sAIArt->DisposeArt(marksGroup);
+            } else {
+                res.createdTopArts.push_back(marksGroup);
             }
         }
     }
@@ -2342,6 +2350,7 @@ CropMarkResult CropMarkEngine::CloneSelectionGrid(int cols, int rows, int bounds
                         transformErrors++;
                     }
                     sAIArt->SetArtUserAttr(dupArt, kArtSelected, kArtSelected);
+                    res.createdTopArts.push_back(dupArt);
                     clonesCreated++;
                 }
             }
@@ -2362,5 +2371,276 @@ CropMarkResult CropMarkEngine::CloneSelectionGrid(int cols, int rows, int bounds
              cols, rows, clonesCreated, res.elapsedMs);
     res.message = msgBuf;
     PluginLog("[CropMarkEngine::CloneSelectionGrid] %s", res.message.c_str());
+    return res;
+}
+
+CropMarkResult CropMarkEngine::AutoImposeAndMarks(const CropMarkParams& params, double safeMarginMm, bool autoRotate, bool groupAndCenter) {
+    CropMarkResult res;
+    auto startTime = std::chrono::high_resolution_clock::now();
+
+    if (!sAIArt || !sAIMatchingArt || !sAITransformArt || !sAIArtboard) {
+        res.message = "Required Illustrator SDK suites not available.";
+        return res;
+    }
+
+    AIDocumentHandle doc = nullptr;
+    if (sAIDocument) sAIDocument->GetDocument(&doc);
+    if (!doc && sAIDocumentList) {
+        ai::int32 docCount = 0;
+        if (sAIDocumentList->Count(&docCount) == kNoErr && docCount > 0) {
+            AIDocumentHandle firstDoc = nullptr;
+            if (sAIDocumentList->GetNthDocument(&firstDoc, 0) == kNoErr && firstDoc) {
+                sAIDocumentList->Activate(firstDoc, true);
+                doc = firstDoc;
+            }
+        }
+    }
+    if (!doc) {
+        res.message = "No active document found.";
+        return res;
+    }
+
+    // 1. Read active artboard bounds
+    AIRealRect abBounds = { 0, 0, 0, 0 };
+    bool gotAb = false;
+    ai::ArtboardList abList;
+    if (sAIArtboard->GetArtboardList(abList) == kNoErr) {
+        ai::ArtboardID activeIndex = 0;
+        if (sAIArtboard->GetActive(abList, activeIndex) == kNoErr) {
+            ai::ArtboardProperties props;
+            sAIArtboard->Init(props);
+            if (sAIArtboard->GetArtboardProperties(abList, activeIndex, props) == kNoErr) {
+                if (sAIArtboard->GetPosition(props, abBounds) == kNoErr) {
+                    if (abBounds.left > abBounds.right) std::swap(abBounds.left, abBounds.right);
+                    if (abBounds.bottom > abBounds.top) std::swap(abBounds.bottom, abBounds.top);
+                    gotAb = true;
+                }
+            }
+            sAIArtboard->Dispose(props);
+        }
+        sAIArtboard->ReleaseArtboardList(abList);
+    }
+    if (!gotAb) {
+        res.message = "Failed to read active artboard bounds.";
+        return res;
+    }
+
+    const double abW = abBounds.right - abBounds.left;
+    const double abH = abBounds.top - abBounds.bottom;
+    const double marginPt = (safeMarginMm > 0.0 ? safeMarginMm : 0.0) * (72.0 / 25.4);
+    const double availW = abW - marginPt;
+    const double availH = abH - marginPt;
+    if (availW <= 1.0 || availH <= 1.0) {
+        res.message = "Safe margin exceeds artboard dimensions.";
+        return res;
+    }
+
+    // 2. Get current selection and compute its union bounds
+    AIArtHandle** matches = nullptr;
+    ai::int32 artCount = 0;
+    AIErr err = sAIMatchingArt->GetSelectedArt(&matches, &artCount);
+    if (err != kNoErr || !matches || !(*matches) || artCount <= 0) {
+        res.message = "Please select at least one object for Auto Impose.";
+        return res;
+    }
+
+    std::vector<AIArtHandle> rawList;
+    rawList.reserve(artCount);
+    for (ai::int32 i = 0; i < artCount; ++i) {
+        AIArtHandle a = (*matches)[i];
+        if (!a || IsGuide(a) || IsCropMarksGroup(a) || IsInsideCropMarksGroup(a)) continue;
+        rawList.push_back(a);
+    }
+    if (matches && sAIMdMemory) {
+        sAIMdMemory->MdMemoryDisposeHandle((AIMdMemoryHandle)matches);
+        matches = nullptr;
+    }
+
+    std::unordered_set<AIArtHandle> rawSet(rawList.begin(), rawList.end());
+    std::vector<AIArtHandle> selectedArts;
+    selectedArts.reserve(rawList.size());
+    for (AIArtHandle a : rawList) {
+        if (IsLayerArt(a)) continue;
+        if (HasSelectedAncestor(a, rawSet)) continue;
+        selectedArts.push_back(a);
+    }
+    if (selectedArts.empty()) {
+        res.message = "No valid objects selected for Auto Impose.";
+        return res;
+    }
+
+    AIRealRect unionBounds = { 0, 0, 0, 0 };
+    bool hasBounds = false;
+    for (AIArtHandle a : selectedArts) {
+        AIRealRect b = GetObjectBounds(a, params.boundsMode);
+        if (std::abs(b.right - b.left) <= 0.0001 && std::abs(b.top - b.bottom) <= 0.0001) continue;
+        if (!hasBounds) {
+            unionBounds = b;
+            hasBounds = true;
+        } else {
+            if (b.left   < unionBounds.left)   unionBounds.left   = b.left;
+            if (b.right  > unionBounds.right)  unionBounds.right  = b.right;
+            if (b.top    > unionBounds.top)    unionBounds.top    = b.top;
+            if (b.bottom < unionBounds.bottom) unionBounds.bottom = b.bottom;
+        }
+    }
+
+    const double objW = unionBounds.right - unionBounds.left;
+    const double objH = unionBounds.top - unionBounds.bottom;
+    if (!hasBounds || objW <= 0.001 || objH <= 0.001) {
+        res.message = "Selected objects have zero bounds.";
+        return res;
+    }
+
+    // 3. Calculate optimal grid (optionally rotating 90 deg if strictly more items fit)
+    int cols0 = (int)std::floor((availW + 0.01) / objW);
+    int rows0 = (int)std::floor((availH + 0.01) / objH);
+    if (cols0 < 0) cols0 = 0;
+    if (rows0 < 0) rows0 = 0;
+    int count0 = cols0 * rows0;
+
+    int cols = cols0;
+    int rows = rows0;
+    bool didRotate = false;
+
+    const ai::int32 fullTransformFlags =
+        kTransformObjects | kTransformChildren | kTransformLinkedMasks |
+        kTransformFillPatterns | kTransformFillGradients |
+        kTransformStrokePatterns | kTransformStrokeGradients |
+        kTransformNotifyPluginGroups;
+
+    if (autoRotate && std::abs(objW - objH) > 0.01) {
+        int cols90 = (int)std::floor((availW + 0.01) / objH);
+        int rows90 = (int)std::floor((availH + 0.01) / objW);
+        if (cols90 < 0) cols90 = 0;
+        if (rows90 < 0) rows90 = 0;
+        int count90 = cols90 * rows90;
+
+        if (count90 > count0) {
+            const double cx = (unionBounds.left + unionBounds.right) * 0.5;
+            const double cy = (unionBounds.top + unionBounds.bottom) * 0.5;
+            AIRealMatrix rotMat;
+            rotMat.a  = 0.0f;
+            rotMat.b  = 1.0f;
+            rotMat.c  = -1.0f;
+            rotMat.d  = 0.0f;
+            rotMat.tx = (AIReal)(cx + cy);
+            rotMat.ty = (AIReal)(cy - cx);
+
+            for (AIArtHandle a : selectedArts) {
+                sAITransformArt->TransformArt(a, &rotMat, 1.0f, fullTransformFlags);
+            }
+            cols = cols90;
+            rows = rows90;
+            didRotate = true;
+        }
+    }
+
+    if (cols < 1) cols = 1;
+    if (rows < 1) rows = 1;
+
+    // 4. Clone selection into calculated grid using existing algorithm
+    std::vector<AIArtHandle> impositionArts = selectedArts;
+    if (cols * rows > 1) {
+        CropMarkResult cloneRes = CloneSelectionGrid(cols, rows, params.boundsMode);
+        if (!cloneRes.success) {
+            return cloneRes;
+        }
+        impositionArts.insert(impositionArts.end(), cloneRes.createdTopArts.begin(), cloneRes.createdTopArts.end());
+    }
+
+    // 5. Apply configured crop marks to the full cloned grid
+    CropMarkParams marksParams = params;
+    if (marksParams.targetMode == kTargetArtboard) {
+        marksParams.targetMode = kTargetEachObject;
+    }
+    CropMarkResult marksRes = CreateCropMarks(marksParams);
+
+    // 6. Optional final step: group all clones + marks and center on active artboard
+    if (groupAndCenter) {
+        std::vector<AIArtHandle> allItems;
+        std::unordered_set<AIArtHandle> seen;
+        auto addIfValid = [&](AIArtHandle h) {
+            if (!h || seen.count(h)) return;
+            if (sAIArt->ValidArt(h, true)) {
+                seen.insert(h);
+                allItems.push_back(h);
+            }
+        };
+        for (AIArtHandle a : impositionArts) addIfValid(a);
+        for (AIArtHandle m : marksRes.createdTopArts) addIfValid(m);
+
+        // Keep only top-level items (in case CreateCropMarks already grouped marks + selection)
+        std::unordered_set<AIArtHandle> allSet(allItems.begin(), allItems.end());
+        std::vector<AIArtHandle> topItems;
+        topItems.reserve(allItems.size());
+        for (AIArtHandle h : allItems) {
+            if (HasSelectedAncestor(h, allSet)) continue;
+            topItems.push_back(h);
+        }
+
+        if (!topItems.empty()) {
+            AIArtHandle finalGroup = nullptr;
+            AIArtHandle safeAnchor = GetSafePlacementAnchor(topItems[0]);
+            if (safeAnchor) {
+                sAIArt->NewArt(kGroupArt, kPlaceAbove, safeAnchor, &finalGroup);
+            } else {
+                sAIArt->NewArt(kGroupArt, kPlaceAboveAll, nullptr, &finalGroup);
+            }
+
+            if (finalGroup) {
+                sAIArt->SetArtName(finalGroup, ai::UnicodeString("Auto Impose"));
+                for (AIArtHandle h : topItems) {
+                    if (h != finalGroup) {
+                        sAIArt->ReorderArt(h, kPlaceInsideOnTop, finalGroup);
+                    }
+                }
+
+                AIRealRect grpBounds = { 0, 0, 0, 0 };
+                sAIArt->GetArtBounds(finalGroup, &grpBounds);
+                if (grpBounds.left > grpBounds.right) std::swap(grpBounds.left, grpBounds.right);
+                if (grpBounds.bottom > grpBounds.top) std::swap(grpBounds.bottom, grpBounds.top);
+                if (std::abs(grpBounds.right - grpBounds.left) <= 0.001 && std::abs(grpBounds.top - grpBounds.bottom) <= 0.001) {
+                    grpBounds = GetObjectBounds(finalGroup, params.boundsMode);
+                }
+                const double abCx = (abBounds.left + abBounds.right) * 0.5;
+                const double abCy = (abBounds.top + abBounds.bottom) * 0.5;
+                const double grpCx = (grpBounds.left + grpBounds.right) * 0.5;
+                const double grpCy = (grpBounds.top + grpBounds.bottom) * 0.5;
+                const double dx = abCx - grpCx;
+                const double dy = abCy - grpCy;
+
+                if (std::abs(dx) > 0.001 || std::abs(dy) > 0.001) {
+                    AIRealMatrix moveMat;
+                    moveMat.a  = 1.0f;
+                    moveMat.b  = 0.0f;
+                    moveMat.c  = 0.0f;
+                    moveMat.d  = 1.0f;
+                    moveMat.tx = (AIReal)dx;
+                    moveMat.ty = (AIReal)dy;
+                    sAITransformArt->TransformArt(finalGroup, &moveMat, 1.0f, fullTransformFlags);
+                }
+
+                sAIArt->SetArtUserAttr(finalGroup, kArtSelected, kArtSelected);
+                res.createdTopArts.push_back(finalGroup);
+            }
+        }
+    }
+
+    if (sAIUndo) {
+        sAIUndo->SetUndoTextUS(ai::UnicodeString("Undo Auto Impose & Marks"), ai::UnicodeString("Redo Auto Impose & Marks"));
+    }
+
+    auto endTime = std::chrono::high_resolution_clock::now();
+    res.elapsedMs = std::chrono::duration<double, std::milli>(endTime - startTime).count();
+    res.success = true;
+    res.marksCount = marksRes.marksCount;
+    res.objectsCount = cols * rows;
+
+    char msgBuf[256];
+    snprintf(msgBuf, sizeof(msgBuf), "Auto Impose %dx%d (%d pcs%s) + %d marks in %.1f ms",
+             cols, rows, cols * rows, didRotate ? ", rotated 90 deg" : "", marksRes.marksCount, res.elapsedMs);
+    res.message = msgBuf;
+    PluginLog("[CropMarkEngine::AutoImposeAndMarks] %s", res.message.c_str());
     return res;
 }

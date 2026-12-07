@@ -22,13 +22,21 @@ public:
 
     HotkeyConfig GetOpenUiHotkey() const { return m_openUiHotkey; }
     HotkeyConfig GetQuickApplyHotkey() const { return m_quickApplyHotkey; }
+    HotkeyConfig GetAutoImposeHotkey() const { return m_autoImposeHotkey; }
     UINT GetGridCloneModifiers() const { return m_gridCloneModifiers; }
+    double GetAutoImposeMarginMm() const { return m_autoImposeMarginMm; }
+    bool GetAutoImposeGroupCenter() const { return m_autoImposeGroupCenter; }
+    bool GetAutoImposeAutoRotate() const { return m_autoImposeAutoRotate; }
     bool IsPluginDisabled() const { return m_disabled; }
     int GetActivePresetIndex() const { return m_activePresetIndex; }
 
     void SetOpenUiHotkey(const HotkeyConfig& hk) { m_openUiHotkey = hk; }
     void SetQuickApplyHotkey(const HotkeyConfig& hk) { m_quickApplyHotkey = hk; }
+    void SetAutoImposeHotkey(const HotkeyConfig& hk) { m_autoImposeHotkey = hk; }
     void SetGridCloneModifiers(UINT mod) { m_gridCloneModifiers = mod; }
+    void SetAutoImposeMarginMm(double mm) { m_autoImposeMarginMm = mm; }
+    void SetAutoImposeGroupCenter(bool val) { m_autoImposeGroupCenter = val; }
+    void SetAutoImposeAutoRotate(bool val) { m_autoImposeAutoRotate = val; }
     void SetPluginDisabled(bool disabled) { m_disabled = disabled; }
     void SetActivePresetIndex(int idx);
 
@@ -145,7 +153,11 @@ private:
 
     HotkeyConfig m_openUiHotkey;
     HotkeyConfig m_quickApplyHotkey;
+    HotkeyConfig m_autoImposeHotkey;
     UINT m_gridCloneModifiers = MOD_CONTROL | MOD_ALT;
+    double m_autoImposeMarginMm = 20.0;
+    bool m_autoImposeGroupCenter = true;
+    bool m_autoImposeAutoRotate = true;
     bool m_disabled = false;
     int m_activePresetIndex = 0;
     bool m_dialogActive = false;

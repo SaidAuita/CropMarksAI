@@ -3,7 +3,7 @@
 [![Adobe Illustrator](https://img.shields.io/badge/Adobe%20Illustrator-CC%202020%20--%202026%2B-FF9A00?style=for-the-badge&logo=adobeillustrator&logoColor=white)](https://www.adobe.com/products/illustrator.html)
 [![Language](https://img.shields.io/badge/Language-C%2B%2B17-00599C?style=for-the-badge&logo=c%2B%2B&logoColor=white)](https://isocpp.org/)
 [![Platform](https://img.shields.io/badge/Platform-Windows%20x64-blue?style=for-the-badge&logo=windows&logoColor=white)](https://microsoft.com)
-[![Version](https://img.shields.io/badge/Version-v1.40-success?style=for-the-badge)](https://github.com/SaidAuita/CropMarksAI/releases)
+[![Version](https://img.shields.io/badge/Version-v1.41-success?style=for-the-badge)](https://github.com/SaidAuita/CropMarksAI/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg?style=for-the-badge)](LICENSE)
 
 > **High-performance native C++ prepress plugin (`.aip`) for Adobe Illustrator (CC 2020 – 2026+ x64).**  
@@ -24,8 +24,19 @@
 
 > [!TIP]
 > ### 📥 Download Latest Release
-> **[CropMarksAI_Plugin_v1.40.zip](https://github.com/SaidAuita/CropMarksAI/releases/download/v1.40/CropMarksAI_Plugin_v1.40.zip)** *(Direct ZIP package with one-click installer)*  
-> Full release notes & assets: **[Release v1.40](https://github.com/SaidAuita/CropMarksAI/releases/tag/v1.40)**
+> **[CropMarksAI_Plugin_v1.41.zip](https://github.com/SaidAuita/CropMarksAI/releases/download/v1.41/CropMarksAI_Plugin_v1.41.zip)** *(Direct ZIP package with one-click installer)*  
+> Full release notes & assets: **[Release v1.41](https://github.com/SaidAuita/CropMarksAI/releases/tag/v1.41)**
+
+### ✨ What's New in v1.41
+- **One-Hotkey Auto Impose + Crop Marks (`Alt + F5`, customizable)**:
+  - Automatically reads the active artboard size and selected object bounds, subtracts the configurable total safe margin (default `20 mm` from width and height), calculates the maximum integer grid, clones the selection, and immediately applies your configured crop marks.
+  - **Auto-rotate 90° for max fit** (enabled by default in `Settings & Hotkeys`): automatically rotates the object 90° if strictly more pieces fit on the sheet (e.g. `5×5 = 25` instead of `3×8 = 24` for `79×54 mm` on `320×470 mm`).
+  - **Group all & center on artboard** (enabled by default): groups all clones + marks into `"Auto Impose"` and centers the entire imposition on the active artboard with single-step `Ctrl+Z` Undo.
+
+  <p align="center">
+    <img src="images/CropMarksAI_06.png" alt="CropMarksAI Auto Impose + Crop Marks (Alt+F5)" width="760"><br/>
+    <em>One-Hotkey Auto Impose + Crop Marks (Alt+F5): auto-rotate 90°, max-fit grid clone, crop marks, group &amp; center on artboard</em>
+  </p>
 
 ### ✨ What's New in v1.40
 - **Fixed Grid Clone for Groups & Complex Artwork**:
@@ -236,8 +247,19 @@ Special thanks to **Sergey Anosov** for his foundational prepress scripting work
 
 > [!TIP]
 > ### 📥 Скачать последнюю версию плагина
-> **[CropMarksAI_Plugin_v1.40.zip](https://github.com/SaidAuita/CropMarksAI/releases/download/v1.40/CropMarksAI_Plugin_v1.40.zip)** *(Прямая загрузка архива с автоматическим установщиком)*  
-> Страница релиза и список изменений: **[Релиз v1.40](https://github.com/SaidAuita/CropMarksAI/releases/tag/v1.40)**
+> **[CropMarksAI_Plugin_v1.41.zip](https://github.com/SaidAuita/CropMarksAI/releases/download/v1.41/CropMarksAI_Plugin_v1.41.zip)** *(Прямая загрузка архива с автоматическим установщиком)*  
+> Страница релиза и список изменений: **[Релиз v1.41](https://github.com/SaidAuita/CropMarksAI/releases/tag/v1.41)**
+
+### ✨ Что нового в v1.41
+- **Авто-спуск + обрезные метки одним хоткеем (`Alt + F5`, настраивается)**:
+  - Автоматически определяет размер активного артборда и выделенного объекта, вычитает настраиваемую безопасную зону (по умолчанию `20 мм` по ширине и по высоте), вычисляет максимальное целое количество, клонирует сетку и сразу расставляет настроенные обрезные метки.
+  - **Автоповорот на 90°** (включён по умолчанию в `Settings & Hotkeys`): поворачивает изделие на 90°, если так на лист помещается больше штук (например, `5×5 = 25` вместо `3×8 = 24` для `79×54 мм` на `320×470 мм`).
+  - **Группировка и центрирование на листе** (включено по умолчанию): объединяет все клоны и метки в группу `"Auto Impose"` и размещает её строго по центру активного артборда. Отмена — одним `Ctrl+Z`.
+
+  <p align="center">
+    <img src="images/CropMarksAI_06.png" alt="CropMarksAI Авто-спуск + Обрезные метки (Alt+F5)" width="760"><br/>
+    <em>Авто-спуск + обрезные метки одним хоткеем (Alt+F5): автоповорот на 90°, раскладка по листу, метки, группировка и центрирование</em>
+  </p>
 
 ### ✨ Что нового в v1.40
 - **Исправление матричного клонирования (Grid Clone) для групп и сложных макетов**:

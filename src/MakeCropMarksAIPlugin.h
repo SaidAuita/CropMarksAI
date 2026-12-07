@@ -37,6 +37,7 @@ public:
     void ExecuteCreateMarks();
     void ExecuteQuickApply();
     void ExecuteGridClone(int cols, int rows);
+    void ExecuteAutoImpose();
     void TogglePanel();
 
     // Tab Management
