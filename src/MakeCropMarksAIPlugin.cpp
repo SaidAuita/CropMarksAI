@@ -4,7 +4,7 @@
 #include <commctrl.h>
 #include <windowsx.h>
 
-#define PLUGIN_VERSION_STR "v1.42"
+#define PLUGIN_VERSION_STR "v1.43"
 
 #pragma comment(lib, "comctl32.lib")
 
@@ -1240,6 +1240,13 @@ static LRESULT CALLBACK KeyboardHookProc(int nCode, WPARAM wParam, LPARAM lParam
                     AppContext appContext(pluginRef);
                     PluginLog("[HotKey Hook] Full Fill Hotkey triggered -> ExecuteFullFillImpose()");
                     MakeCropMarksAIPlugin::GetInstance().ExecuteFullFillImpose();
+                    pMsg->message = WM_NULL;
+                    return 1;
+                } else if (cfg.MatchHotkey(cfg.GetAutoImposeNoRotHotkey(), vk, mod)) {
+                    SPPluginRef pluginRef = MakeCropMarksAIPlugin::GetInstance().GetPluginRef();
+                    AppContext appContext(pluginRef);
+                    PluginLog("[HotKey Hook] Auto Impose NoRotate Hotkey triggered -> ExecuteAutoImposeNoRotate()");
+                    MakeCropMarksAIPlugin::GetInstance().ExecuteAutoImposeNoRotate();
                     pMsg->message = WM_NULL;
                     return 1;
                 }
@@ -2794,6 +2801,34 @@ void MakeCropMarksAIPlugin::ExecuteFullFillImpose() {
         SetDlgItemTextA(m_hPanelDlg, IDC_STATIC_STATUS, res.message.c_str());
     }
     PluginLog("[ExecuteFullFillImpose] DONE (msg=%s)", res.message.c_str());
+}
+
+void MakeCropMarksAIPlugin::ExecuteAutoImposeNoRotate() {
+    PluginLog("[ExecuteAutoImposeNoRotate] START");
+    AppContext appContext(m_pluginRef);
+    EnsureSpotsScannedForCurrentDoc(false);
+
+    auto& cfg = ConfigManager::GetInstance();
+    CropMarkParams p;
+    if (m_hPanelDlg && IsWindow(m_hPanelDlg)) {
+        ReadParamsFromUI(p);
+        cfg.SetActiveParams(p);
+    } else {
+        p = cfg.GetActiveParams();
+        p.selectedSpots = cfg.GetDocumentSpots();
+    }
+
+    CropMarkResult res = CropMarkEngine::GetInstance().AutoImposeAndMarks(
+        p,
+        cfg.GetAutoImposeMarginMm(),
+        false, // strictly no 90 deg rotation
+        cfg.GetAutoImposeGroupCenter()
+    );
+
+    if (m_hPanelDlg && IsWindow(m_hPanelDlg)) {
+        SetDlgItemTextA(m_hPanelDlg, IDC_STATIC_STATUS, res.message.c_str());
+    }
+    PluginLog("[ExecuteAutoImposeNoRotate] DONE (msg=%s)", res.message.c_str());
 }
 
 void MakeCropMarksAIPlugin::TogglePanel() {

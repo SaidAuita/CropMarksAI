@@ -3,7 +3,7 @@
 [![Adobe Illustrator](https://img.shields.io/badge/Adobe%20Illustrator-CC%202020%20--%202026%2B-FF9A00?style=for-the-badge&logo=adobeillustrator&logoColor=white)](https://www.adobe.com/products/illustrator.html)
 [![Language](https://img.shields.io/badge/Language-C%2B%2B17-00599C?style=for-the-badge&logo=c%2B%2B&logoColor=white)](https://isocpp.org/)
 [![Platform](https://img.shields.io/badge/Platform-Windows%20x64-blue?style=for-the-badge&logo=windows&logoColor=white)](https://microsoft.com)
-[![Version](https://img.shields.io/badge/Version-v1.42-success?style=for-the-badge)](https://github.com/SaidAuita/CropMarksAI/releases)
+[![Version](https://img.shields.io/badge/Version-v1.43-success?style=for-the-badge)](https://github.com/SaidAuita/CropMarksAI/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg?style=for-the-badge)](LICENSE)
 
 > **High-performance native C++ prepress plugin (`.aip`) for Adobe Illustrator (CC 2020 – 2026+ x64).**  
@@ -24,8 +24,17 @@
 
 > [!TIP]
 > ### 📥 Download Latest Release
-> **[CropMarksAI_Plugin_v1.42.zip](https://github.com/SaidAuita/CropMarksAI/releases/download/v1.42/CropMarksAI_Plugin_v1.42.zip)** *(Direct ZIP package with one-click installer)*  
-> Full release notes & assets: **[Release v1.42](https://github.com/SaidAuita/CropMarksAI/releases/tag/v1.42)**
+> **[CropMarksAI_Plugin_v1.43.zip](https://github.com/SaidAuita/CropMarksAI/releases/download/v1.43/CropMarksAI_Plugin_v1.43.zip)** *(Direct ZIP package with one-click installer)*  
+> Full release notes & assets: **[Release v1.43](https://github.com/SaidAuita/CropMarksAI/releases/tag/v1.43)**
+
+### ✨ What's New in v1.43
+- **Dedicated No-Rotate Auto Impose Hotkey (`Auto Impose NoRotate`, default `Alt + F7`, customizable)**:
+  - Runs Auto Impose + Crop Marks (with safe margin, grouping & artboard centering) strictly preserving the object's original orientation (`autoRotate = false`), without needing to toggle the auto-rotate checkbox used by `Alt + F5`.
+
+  <p align="center">
+    <img src="images/CropMarksAI_08.png" alt="CropMarksAI Auto Impose NoRotate (Alt+F7)" width="760"><br/>
+    <em>Auto Impose NoRotate (Alt+F7): lays out horizontal or vertical cards strictly without rotation, adds crop marks, groups &amp; centers on artboard</em>
+  </p>
 
 ### ✨ What's New in v1.42
 - **Full Fill Mixed Guillotine Imposition + Crop Marks (`Alt + F6`, customizable)**:
@@ -257,8 +266,17 @@ Special thanks to **Sergey Anosov** for his foundational prepress scripting work
 
 > [!TIP]
 > ### 📥 Скачать последнюю версию плагина
-> **[CropMarksAI_Plugin_v1.42.zip](https://github.com/SaidAuita/CropMarksAI/releases/download/v1.42/CropMarksAI_Plugin_v1.42.zip)** *(Прямая загрузка архива с автоматическим установщиком)*  
-> Страница релиза и список изменений: **[Релиз v1.42](https://github.com/SaidAuita/CropMarksAI/releases/tag/v1.42)**
+> **[CropMarksAI_Plugin_v1.43.zip](https://github.com/SaidAuita/CropMarksAI/releases/download/v1.43/CropMarksAI_Plugin_v1.43.zip)** *(Прямая загрузка архива с автоматическим установщиком)*  
+> Страница релиза и список изменений: **[Релиз v1.43](https://github.com/SaidAuita/CropMarksAI/releases/tag/v1.43)**
+
+### ✨ Что нового в v1.43
+- **Отдельный хоткей раскладки без поворота (`Auto Impose NoRotate`, по умолчанию `Alt + F7`, настраивается)**:
+  - Выполняет авто-спуск + обрезные метки (с безопасной зоной, группировкой и центрированием по листу) строго в исходной ориентации объекта, не затрагивая чекбокс автоповорота для `Alt + F5`.
+
+  <p align="center">
+    <img src="images/CropMarksAI_08.png" alt="CropMarksAI Авто-спуск без поворота (Alt+F7)" width="760"><br/>
+    <em>Auto Impose NoRotate (Alt+F7): раскладка горизонтальных и вертикальных карточек строго без разворота, с обрезными метками, группировкой и центрированием</em>
+  </p>
 
 ### ✨ Что нового в v1.42
 - **Режим полного смешанного заполнения листа — Full Fill + Обрезные (`Alt + F6`, настраивается)**:

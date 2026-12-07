@@ -39,6 +39,7 @@ public:
     void ExecuteGridClone(int cols, int rows);
     void ExecuteAutoImpose();
     void ExecuteFullFillImpose();
+    void ExecuteAutoImposeNoRotate();
     void TogglePanel();
 
     // Tab Management
