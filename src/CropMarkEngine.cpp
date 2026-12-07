@@ -2,6 +2,7 @@
 #include "ConfigManager.h"
 #include <cmath>
 #include <vector>
+#include <unordered_set>
 #include <chrono>
 #include <ctime>
 
@@ -91,6 +92,23 @@ bool CropMarkEngine::IsLayerArt(AIArtHandle art) {
     ASBoolean isLayer = false;
     if (sAIArt->IsArtLayerGroup(art, &isLayer) == kNoErr && isLayer) {
         return true;
+    }
+    return false;
+}
+
+bool CropMarkEngine::HasSelectedAncestor(AIArtHandle art, const std::unordered_set<AIArtHandle>& allMatchesSet) {
+    if (!art || !sAIArt || allMatchesSet.empty()) return false;
+    AIArtHandle curr = art;
+    AIArtHandle parent = nullptr;
+    int depth = 100;
+    while (--depth > 0 && sAIArt->GetArtParent(curr, &parent) == kNoErr && parent && parent != curr) {
+        if (IsLayerArt(parent)) {
+            break;
+        }
+        if (allMatchesSet.find(parent) != allMatchesSet.end()) {
+            return true;
+        }
+        curr = parent;
     }
     return false;
 }
@@ -199,11 +217,6 @@ static AIRealRect GetObjectBoundsInternal(AIArtHandle art, int boundsMode, int d
         }
         bool groupMarkedClip = (isClipped != false) || ((selfAttr & kArtIsClipMask) != 0);
 
-        if (depth <= 3) {
-            PluginLog("  [BoundsTree depth=%d] group=%p selfAttr=0x%X isClipped=%d",
-                      depth, art, selfAttr, (int)isClipped);
-        }
-
         // 1. Collect clipping children first (even if groupMarkedClip wasn't reported by GetArtUserAttr)
         AIRealRect clipUnion = { 0, 0, 0, 0 };
         bool hasClip = false;
@@ -215,13 +228,6 @@ static AIRealRect GetObjectBoundsInternal(AIArtHandle art, int boundsMode, int d
             sAIArt->GetArtUserAttr(child, kArtIsClipMask | kArtHidden, &childAttr);
             AIBoolean childIsArtClip = (sAIArt->IsArtClipping) ? sAIArt->IsArtClipping(child) : false;
             bool isClipChild = ((childAttr & kArtIsClipMask) != 0) || (groupMarkedClip && childIsArtClip != false);
-
-            if (depth <= 3) {
-                short cType = 0;
-                sAIArt->GetArtType(child, &cType);
-                PluginLog("    [Child depth=%d] art=%p type=%d attr=0x%X isArtClip=%d",
-                          depth + 1, child, (int)cType, childAttr, (int)childIsArtClip);
-            }
 
             if (isClipChild) {
                 AIRealRect cb = GetObjectBoundsInternal(child, boundsMode, depth + 1);
@@ -240,10 +246,6 @@ static AIRealRect GetObjectBoundsInternal(AIArtHandle art, int boundsMode, int d
             sAIArt->GetArtSibling(child, &child);
         }
         if (hasClip) {
-            if (depth <= 3) {
-                PluginLog("  [BoundsTree depth=%d] -> CLIP UNION L=%.2f T=%.2f R=%.2f B=%.2f",
-                          depth, clipUnion.left, clipUnion.top, clipUnion.right, clipUnion.bottom);
-            }
             return clipUnion;
         }
 
@@ -1462,10 +1464,12 @@ CropMarkResult CropMarkEngine::CreateCropMarks(const CropMarkParams& params) {
         }
 
         // Filter out layer groups and nested children of selected parents
+        std::unordered_set<AIArtHandle> rawSet(rawList.begin(), rawList.end());
         std::vector<AIArtHandle> selectedArts;
+        selectedArts.reserve(rawList.size());
         for (AIArtHandle a : rawList) {
             if (IsLayerArt(a)) continue;
-            if (HasSelectedAncestor(a, rawList)) continue;
+            if (HasSelectedAncestor(a, rawSet)) continue;
             selectedArts.push_back(a);
         }
 
@@ -2267,10 +2271,12 @@ CropMarkResult CropMarkEngine::CloneSelectionGrid(int cols, int rows, int bounds
         matches = nullptr;
     }
 
+    std::unordered_set<AIArtHandle> rawSet(rawList.begin(), rawList.end());
     std::vector<AIArtHandle> selectedArts;
+    selectedArts.reserve(rawList.size());
     for (AIArtHandle a : rawList) {
         if (IsLayerArt(a)) continue;
-        if (HasSelectedAncestor(a, rawList)) continue;
+        if (HasSelectedAncestor(a, rawSet)) continue;
         selectedArts.push_back(a);
     }
 
@@ -2308,10 +2314,13 @@ CropMarkResult CropMarkEngine::CloneSelectionGrid(int cols, int rows, int bounds
     }
 
     const ai::int32 transformFlags =
-        kTransformObjects | kTransformFillPatterns | kTransformFillGradients |
-        kTransformStrokePatterns;
+        kTransformObjects | kTransformChildren | kTransformLinkedMasks |
+        kTransformFillPatterns | kTransformFillGradients |
+        kTransformStrokePatterns | kTransformStrokeGradients |
+        kTransformNotifyPluginGroups;
 
     int clonesCreated = 0;
+    int transformErrors = 0;
     for (int r = 0; r < rows; ++r) {
         for (int c = 0; c < cols; ++c) {
             if (r == 0 && c == 0) continue;
@@ -2328,12 +2337,18 @@ CropMarkResult CropMarkEngine::CloneSelectionGrid(int cols, int rows, int bounds
                 AIArtHandle dupArt = nullptr;
                 AIErr dupErr = sAIArt->DuplicateArt(srcArt, kPlaceAbove, srcArt, &dupArt);
                 if (dupErr == kNoErr && dupArt) {
-                    sAITransformArt->TransformArt(dupArt, &mat, 1.0f, transformFlags);
+                    AIErr transErr = sAITransformArt->TransformArt(dupArt, &mat, 1.0f, transformFlags);
+                    if (transErr != kNoErr) {
+                        transformErrors++;
+                    }
                     sAIArt->SetArtUserAttr(dupArt, kArtSelected, kArtSelected);
                     clonesCreated++;
                 }
             }
         }
+    }
+    if (transformErrors > 0) {
+        PluginLog("[CropMarkEngine::CloneSelectionGrid WARN] TransformArt returned errors %d time(s)", transformErrors);
     }
 
     auto endTime = std::chrono::high_resolution_clock::now();

@@ -8,7 +8,7 @@
 - **Базовый SDK**: Официальный Adobe Illustrator 2026 SDK (`c:\_CODE\illustrator\SDK\AI_2026_SDK_Win\Adobe Illustrator 2026 SDK`)
 - **Назначение**: Профессиональная генерация обрезных полиграфических меток реза, приводных крестов по модели Аносова и настраиваемых контрольных шкал (включая 100% плашки без полутонов и сканирование спот-цветов / пантонов) в векторе высокой точности (< 1 мс).
 - **Автор**: SaidAuita ([ph-cu-s.com/tools](https://ph-cu-s.com/tools))
-- **Текущая версия**: `v1.39`
+- **Текущая версия**: `v1.40`
 
 ---
 
@@ -139,6 +139,13 @@ c:\_CODE\illustrator\CropMarksAI\
 ---
 
 ## 4. История изменений (Changelog)
+
+### v1.40 (CropMarksAI Plus, 2026-12-07)
+- **Исправление матричного клонирования (Grid Clone) для групп и сложных макетов**:
+  - В `CropMarkEngine::CloneSelectionGrid` добавлены флаги `kTransformChildren | kTransformLinkedMasks | kTransformStrokeGradients | kTransformNotifyPluginGroups` в вызов `sAITransformArt->TransformArt`: ранее без `kTransformChildren` дочерние элементы внутри групп (`kGroupArt`) не сдвигались, и все клоны группы накладывались поверх оригинала в одних координатах.
+- **Ускорение работы на больших макетах**:
+  - Из `GetObjectBoundsInternal` удалено построчное файловое логирование каждого дочернего элемента группы (`[BoundsTree]` / `[Child depth=...]`), вызывавшее тысячи открытий/закрытий файла лога на больших группах.
+  - В `CropMarkEngine::HasSelectedAncestor` линейный поиск $O(N^2)$ заменён на `std::unordered_set<AIArtHandle>` ($O(N)$) для быстрого отсева вложенных выделенных объектов в `CreateCropMarks` и `CloneSelectionGrid`.
 
 ### v1.39 (CropMarksAI Plus, 2026-12-06)
 - **Исправление режимов длины контрольных шкал (`Short centered strip` vs `Full side length`)**:

@@ -6,6 +6,7 @@
 #include "Suites.h"
 #include <string>
 #include <vector>
+#include <unordered_set>
 
 enum CropUnits {
     kUnitsMM = 0,
@@ -191,6 +192,7 @@ public:
     static bool IsGuide(AIArtHandle art);
     static bool IsLayerArt(AIArtHandle art);
     static bool HasSelectedAncestor(AIArtHandle art, const std::vector<AIArtHandle>& allMatches);
+    static bool HasSelectedAncestor(AIArtHandle art, const std::unordered_set<AIArtHandle>& allMatchesSet);
     static bool IsCropMarksGroup(AIArtHandle art);
     static void RemoveExistingCropMarks(AIArtHandle art);
 

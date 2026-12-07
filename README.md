@@ -3,7 +3,7 @@
 [![Adobe Illustrator](https://img.shields.io/badge/Adobe%20Illustrator-CC%202020%20--%202026%2B-FF9A00?style=for-the-badge&logo=adobeillustrator&logoColor=white)](https://www.adobe.com/products/illustrator.html)
 [![Language](https://img.shields.io/badge/Language-C%2B%2B17-00599C?style=for-the-badge&logo=c%2B%2B&logoColor=white)](https://isocpp.org/)
 [![Platform](https://img.shields.io/badge/Platform-Windows%20x64-blue?style=for-the-badge&logo=windows&logoColor=white)](https://microsoft.com)
-[![Version](https://img.shields.io/badge/Version-v1.39-success?style=for-the-badge)](https://github.com/SaidAuita/CropMarksAI/releases)
+[![Version](https://img.shields.io/badge/Version-v1.40-success?style=for-the-badge)](https://github.com/SaidAuita/CropMarksAI/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg?style=for-the-badge)](LICENSE)
 
 > **High-performance native C++ prepress plugin (`.aip`) for Adobe Illustrator (CC 2020 – 2026+ x64).**  
@@ -24,8 +24,14 @@
 
 > [!TIP]
 > ### 📥 Download Latest Release
-> **[CropMarksAI_Plugin_v1.39.zip](https://github.com/SaidAuita/CropMarksAI/releases/download/v1.39/CropMarksAI_Plugin_v1.39.zip)** *(Direct ZIP package with one-click installer)*  
-> Full release notes & assets: **[Release v1.39](https://github.com/SaidAuita/CropMarksAI/releases/tag/v1.39)**
+> **[CropMarksAI_Plugin_v1.40.zip](https://github.com/SaidAuita/CropMarksAI/releases/download/v1.40/CropMarksAI_Plugin_v1.40.zip)** *(Direct ZIP package with one-click installer)*  
+> Full release notes & assets: **[Release v1.40](https://github.com/SaidAuita/CropMarksAI/releases/tag/v1.40)**
+
+### ✨ What's New in v1.40
+- **Fixed Grid Clone for Groups & Complex Artwork**:
+  - Added `kTransformChildren | kTransformLinkedMasks | kTransformStrokeGradients | kTransformNotifyPluginGroups` to `TransformArt`, fixing a bug where cloned groups stacked directly on top of the original instead of shifting across the grid.
+- **Large Artwork Performance Boost**:
+  - Removed per-child debug file logging in `GetObjectBoundsInternal` (eliminating thousands of disk writes on complex groups) and replaced $O(N^2)$ ancestor filtering in `HasSelectedAncestor` with `std::unordered_set` ($O(N)$).
 
 ### ✨ What's New in v1.39
 - **Instant Grid Cloning Hotkey Mode (`Ctrl+Alt` + 2 digits, customizable)**:
@@ -230,8 +236,14 @@ Special thanks to **Sergey Anosov** for his foundational prepress scripting work
 
 > [!TIP]
 > ### 📥 Скачать последнюю версию плагина
-> **[CropMarksAI_Plugin_v1.39.zip](https://github.com/SaidAuita/CropMarksAI/releases/download/v1.39/CropMarksAI_Plugin_v1.39.zip)** *(Прямая загрузка архива с автоматическим установщиком)*  
-> Страница релиза и список изменений: **[Релиз v1.39](https://github.com/SaidAuita/CropMarksAI/releases/tag/v1.39)**
+> **[CropMarksAI_Plugin_v1.40.zip](https://github.com/SaidAuita/CropMarksAI/releases/download/v1.40/CropMarksAI_Plugin_v1.40.zip)** *(Прямая загрузка архива с автоматическим установщиком)*  
+> Страница релиза и список изменений: **[Релиз v1.40](https://github.com/SaidAuita/CropMarksAI/releases/tag/v1.40)**
+
+### ✨ Что нового в v1.40
+- **Исправление матричного клонирования (Grid Clone) для групп и сложных макетов**:
+  - В `TransformArt` добавлены флаги `kTransformChildren | kTransformLinkedMasks | kTransformStrokeGradients | kTransformNotifyPluginGroups`, что исправило баг с наложением клонов групп поверх оригинала.
+- **Ускорение работы на больших макетах**:
+  - Убрано построчное логирование каждого дочернего элемента группы в `GetObjectBoundsInternal`, а фильтрация вложенных объектов (`HasSelectedAncestor`) переведена с $O(N^2)$ на `std::unordered_set` ($O(N)$).
 
 ### ✨ Что нового в v1.39
 - **Режим быстрого клонирования по сетке (`Ctrl+Alt` + 2 цифры, настраиваемый хоткей)**:
