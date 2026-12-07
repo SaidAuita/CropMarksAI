@@ -23,6 +23,7 @@ public:
     HotkeyConfig GetOpenUiHotkey() const { return m_openUiHotkey; }
     HotkeyConfig GetQuickApplyHotkey() const { return m_quickApplyHotkey; }
     HotkeyConfig GetAutoImposeHotkey() const { return m_autoImposeHotkey; }
+    HotkeyConfig GetFullFillHotkey() const { return m_fullFillHotkey; }
     UINT GetGridCloneModifiers() const { return m_gridCloneModifiers; }
     double GetAutoImposeMarginMm() const { return m_autoImposeMarginMm; }
     bool GetAutoImposeGroupCenter() const { return m_autoImposeGroupCenter; }
@@ -33,6 +34,7 @@ public:
     void SetOpenUiHotkey(const HotkeyConfig& hk) { m_openUiHotkey = hk; }
     void SetQuickApplyHotkey(const HotkeyConfig& hk) { m_quickApplyHotkey = hk; }
     void SetAutoImposeHotkey(const HotkeyConfig& hk) { m_autoImposeHotkey = hk; }
+    void SetFullFillHotkey(const HotkeyConfig& hk) { m_fullFillHotkey = hk; }
     void SetGridCloneModifiers(UINT mod) { m_gridCloneModifiers = mod; }
     void SetAutoImposeMarginMm(double mm) { m_autoImposeMarginMm = mm; }
     void SetAutoImposeGroupCenter(bool val) { m_autoImposeGroupCenter = val; }
@@ -154,6 +156,7 @@ private:
     HotkeyConfig m_openUiHotkey;
     HotkeyConfig m_quickApplyHotkey;
     HotkeyConfig m_autoImposeHotkey;
+    HotkeyConfig m_fullFillHotkey;
     UINT m_gridCloneModifiers = MOD_CONTROL | MOD_ALT;
     double m_autoImposeMarginMm = 20.0;
     bool m_autoImposeGroupCenter = true;

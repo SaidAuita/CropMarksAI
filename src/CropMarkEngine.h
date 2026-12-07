@@ -188,6 +188,7 @@ public:
     CropMarkResult CreateCropMarks(const CropMarkParams& params);
     CropMarkResult CloneSelectionGrid(int cols, int rows, int boundsMode);
     CropMarkResult AutoImposeAndMarks(const CropMarkParams& params, double safeMarginMm, bool autoRotate, bool groupAndCenter);
+    CropMarkResult FullFillImposeAndMarks(const CropMarkParams& params, double safeMarginMm, bool groupAndCenter);
 
     static AIRealRect GetObjectBounds(AIArtHandle art, int boundsMode);
     static bool IsClippingMask(AIArtHandle art, AIArtHandle* outClipPath);

@@ -38,6 +38,7 @@ public:
     void ExecuteQuickApply();
     void ExecuteGridClone(int cols, int rows);
     void ExecuteAutoImpose();
+    void ExecuteFullFillImpose();
     void TogglePanel();
 
     // Tab Management

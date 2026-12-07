@@ -3,7 +3,7 @@
 [![Adobe Illustrator](https://img.shields.io/badge/Adobe%20Illustrator-CC%202020%20--%202026%2B-FF9A00?style=for-the-badge&logo=adobeillustrator&logoColor=white)](https://www.adobe.com/products/illustrator.html)
 [![Language](https://img.shields.io/badge/Language-C%2B%2B17-00599C?style=for-the-badge&logo=c%2B%2B&logoColor=white)](https://isocpp.org/)
 [![Platform](https://img.shields.io/badge/Platform-Windows%20x64-blue?style=for-the-badge&logo=windows&logoColor=white)](https://microsoft.com)
-[![Version](https://img.shields.io/badge/Version-v1.41-success?style=for-the-badge)](https://github.com/SaidAuita/CropMarksAI/releases)
+[![Version](https://img.shields.io/badge/Version-v1.42-success?style=for-the-badge)](https://github.com/SaidAuita/CropMarksAI/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg?style=for-the-badge)](LICENSE)
 
 > **High-performance native C++ prepress plugin (`.aip`) for Adobe Illustrator (CC 2020 – 2026+ x64).**  
@@ -24,8 +24,18 @@
 
 > [!TIP]
 > ### 📥 Download Latest Release
-> **[CropMarksAI_Plugin_v1.41.zip](https://github.com/SaidAuita/CropMarksAI/releases/download/v1.41/CropMarksAI_Plugin_v1.41.zip)** *(Direct ZIP package with one-click installer)*  
-> Full release notes & assets: **[Release v1.41](https://github.com/SaidAuita/CropMarksAI/releases/tag/v1.41)**
+> **[CropMarksAI_Plugin_v1.42.zip](https://github.com/SaidAuita/CropMarksAI/releases/download/v1.42/CropMarksAI_Plugin_v1.42.zip)** *(Direct ZIP package with one-click installer)*  
+> Full release notes & assets: **[Release v1.42](https://github.com/SaidAuita/CropMarksAI/releases/tag/v1.42)**
+
+### ✨ What's New in v1.42
+- **Full Fill Mixed Guillotine Imposition + Crop Marks (`Alt + F6`, customizable)**:
+  - Evaluates uniform grids (`0°` / `90°`) and all 2-zone guillotine splits (vertical left+right and horizontal top+bottom combining `0° + 90°` orientations) inside the safe margin to maximize pieces per sheet while preserving straight guillotine cuts (e.g. `4 rotated + 2 upright = 6 pcs` instead of `4`).
+  - Automatically applies your configured crop marks across both zones, optionally groups everything into `"Full Fill Impose"` centered on the active artboard, and supports single-step `Ctrl+Z` Undo.
+
+  <p align="center">
+    <img src="images/CropMarksAI_07.png" alt="CropMarksAI Full Fill Mixed Guillotine Imposition (Alt+F6)" width="760"><br/>
+    <em>Full Fill Mixed Guillotine Imposition (Alt+F6): combines 0° + 90° zones with straight guillotine cut, crop marks, grouping &amp; artboard centering</em>
+  </p>
 
 ### ✨ What's New in v1.41
 - **One-Hotkey Auto Impose + Crop Marks (`Alt + F5`, customizable)**:
@@ -247,8 +257,18 @@ Special thanks to **Sergey Anosov** for his foundational prepress scripting work
 
 > [!TIP]
 > ### 📥 Скачать последнюю версию плагина
-> **[CropMarksAI_Plugin_v1.41.zip](https://github.com/SaidAuita/CropMarksAI/releases/download/v1.41/CropMarksAI_Plugin_v1.41.zip)** *(Прямая загрузка архива с автоматическим установщиком)*  
-> Страница релиза и список изменений: **[Релиз v1.41](https://github.com/SaidAuita/CropMarksAI/releases/tag/v1.41)**
+> **[CropMarksAI_Plugin_v1.42.zip](https://github.com/SaidAuita/CropMarksAI/releases/download/v1.42/CropMarksAI_Plugin_v1.42.zip)** *(Прямая загрузка архива с автоматическим установщиком)*  
+> Страница релиза и список изменений: **[Релиз v1.42](https://github.com/SaidAuita/CropMarksAI/releases/tag/v1.42)**
+
+### ✨ Что нового в v1.42
+- **Режим полного смешанного заполнения листа — Full Fill + Обрезные (`Alt + F6`, настраивается)**:
+  - Гильотинный 2-зонный оптимизатор перебирает однородные сетки (`0°` / `90°`) и все смешанные разбиения сквозным резом (вертикальным «лево + право» и горизонтальным «верх + низ» с комбинацией `0° + 90°`), находя максимум изделий на листе с сохранением прямых гильотинных резов (например, `4 горизонтальных + 2 вертикальных = 6 шт.` вместо `4`).
+  - Сразу расставляет обрезные метки по обеим зонам, при включённой опции группирует всё в `"Full Fill Impose"` по центру листа и отменяется одним `Ctrl+Z`.
+
+  <p align="center">
+    <img src="images/CropMarksAI_07.png" alt="CropMarksAI Полное смешанное заполнение листа (Alt+F6)" width="760"><br/>
+    <em>Полное смешанное заполнение листа (Alt+F6): комбинирует зоны 0° + 90° со сквозным гильотинным резом, обрезными метками, группировкой и центрированием</em>
+  </p>
 
 ### ✨ Что нового в v1.41
 - **Авто-спуск + обрезные метки одним хоткеем (`Alt + F5`, настраивается)**:

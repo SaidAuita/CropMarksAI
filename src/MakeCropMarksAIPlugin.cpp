@@ -4,7 +4,7 @@
 #include <commctrl.h>
 #include <windowsx.h>
 
-#define PLUGIN_VERSION_STR "v1.41"
+#define PLUGIN_VERSION_STR "v1.42"
 
 #pragma comment(lib, "comctl32.lib")
 
@@ -1233,6 +1233,13 @@ static LRESULT CALLBACK KeyboardHookProc(int nCode, WPARAM wParam, LPARAM lParam
                     AppContext appContext(pluginRef);
                     PluginLog("[HotKey Hook] Auto Impose Hotkey triggered -> ExecuteAutoImpose()");
                     MakeCropMarksAIPlugin::GetInstance().ExecuteAutoImpose();
+                    pMsg->message = WM_NULL;
+                    return 1;
+                } else if (cfg.MatchHotkey(cfg.GetFullFillHotkey(), vk, mod)) {
+                    SPPluginRef pluginRef = MakeCropMarksAIPlugin::GetInstance().GetPluginRef();
+                    AppContext appContext(pluginRef);
+                    PluginLog("[HotKey Hook] Full Fill Hotkey triggered -> ExecuteFullFillImpose()");
+                    MakeCropMarksAIPlugin::GetInstance().ExecuteFullFillImpose();
                     pMsg->message = WM_NULL;
                     return 1;
                 }
@@ -2760,6 +2767,33 @@ void MakeCropMarksAIPlugin::ExecuteAutoImpose() {
         SetDlgItemTextA(m_hPanelDlg, IDC_STATIC_STATUS, res.message.c_str());
     }
     PluginLog("[ExecuteAutoImpose] DONE (msg=%s)", res.message.c_str());
+}
+
+void MakeCropMarksAIPlugin::ExecuteFullFillImpose() {
+    PluginLog("[ExecuteFullFillImpose] START");
+    AppContext appContext(m_pluginRef);
+    EnsureSpotsScannedForCurrentDoc(false);
+
+    auto& cfg = ConfigManager::GetInstance();
+    CropMarkParams p;
+    if (m_hPanelDlg && IsWindow(m_hPanelDlg)) {
+        ReadParamsFromUI(p);
+        cfg.SetActiveParams(p);
+    } else {
+        p = cfg.GetActiveParams();
+        p.selectedSpots = cfg.GetDocumentSpots();
+    }
+
+    CropMarkResult res = CropMarkEngine::GetInstance().FullFillImposeAndMarks(
+        p,
+        cfg.GetAutoImposeMarginMm(),
+        cfg.GetAutoImposeGroupCenter()
+    );
+
+    if (m_hPanelDlg && IsWindow(m_hPanelDlg)) {
+        SetDlgItemTextA(m_hPanelDlg, IDC_STATIC_STATUS, res.message.c_str());
+    }
+    PluginLog("[ExecuteFullFillImpose] DONE (msg=%s)", res.message.c_str());
 }
 
 void MakeCropMarksAIPlugin::TogglePanel() {
