@@ -170,7 +170,7 @@ namespace {
             : [NSColor colorWithCalibratedWhite:0.94 alpha:1.0];
         if (sAIUITheme && sAIUITheme->GetUIThemeColor) {
             AIUIThemeColor c = { 0, 0, 0, 1 };
-            if (sAIUITheme->GetUIThemeColor(kAIUIThemeColorDialogBackground, c) == kNoErr) {
+            if (sAIUITheme->GetUIThemeColor(kAIUIThemeSelectorPanel, kAIUIComponentColorBackground, c) == kNoErr) {
                 bg = [NSColor colorWithCalibratedRed:c.red green:c.green blue:c.blue alpha:1.0];
             }
         }
