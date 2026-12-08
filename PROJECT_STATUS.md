@@ -4,11 +4,11 @@
 - **Название**: CropMarksAI Native C++ Prepress Plugin (.aip)
 - **Каталог проекта**: `c:\_CODE\illustrator\CropMarksAI`
 - **Целевая платформа**: Adobe Illustrator CC 2020 – 2026+ (Windows x64 / macOS)
-- **Тип компонента**: Нативный динамический плагин Illustrator (.aip / C++17 PE x64 DLL)
+- **Тип компонента**: Нативный динамический плагин Illustrator (`.aip` — Windows x64 PE DLL / macOS Universal `x86_64 + arm64` Mach-O Bundle)
 - **Базовый SDK**: Официальный Adobe Illustrator 2026 SDK (`c:\_CODE\illustrator\SDK\AI_2026_SDK_Win\Adobe Illustrator 2026 SDK`)
-- **Назначение**: Профессиональная генерация обрезных полиграфических меток реза, приводных крестов по модели Аносова и настраиваемых контрольных шкал (включая 100% плашки без полутонов и сканирование спот-цветов / пантонов) в векторе высокой точности (< 1 мс).
+- **Назначение**: Профессиональная генерация обрезных полиграфических меток реза, приводных крестов по модели Аносова, контрольных шкал и авто-спуска на лист в векторе высокой точности (< 1 мс).
 - **Автор**: SaidAuita ([ph-cu-s.com/tools](https://ph-cu-s.com/tools))
-- **Текущая версия**: `v1.43`
+- **Текущая версия**: `v1.44` (ветка `macos-port`)
 
 ---
 
@@ -139,6 +139,14 @@ c:\_CODE\illustrator\CropMarksAI\
 ---
 
 ## 4. История изменений (Changelog)
+
+### v1.44 (CropMarksAI Plus — macOS Universal Port, 2026-12-08)
+- **Нативная поддержка macOS (Universal Binary `x86_64` Intel + `arm64` Apple Silicon, ветка `macos-port`)**:
+  - Адаптировано общее C++17 ядро (`CropMarkEngine.cpp`, `Suites.cpp`, `PluginMain.cpp`, `ConfigManager.cpp`) без потери обратной совместимости с Windows x64 (`build.bat`).
+  - Хранение конфигурации на macOS организовано в `~/Library/Application Support/MakeCropMarksAI/` (`settings.ini` и `presets.json` на 100% совместимы по формату и кодам клавиш с Windows-версией, включая Export/Import JSON).
+  - Реализован нативный Cocoa/AppKit интерфейс докируемой панели `MakeCropMarksAIPlugin_Mac.mm` (все 3 вкладки `[ Marks ]`, `[ Pantones ]`, `[ Settings ]`, прокрутка для небольших экранов ноутбуков, кнопки быстрого авто-спуска `Auto Impose + Marks` и `Full Fill Sheet`, адаптация под тёмную/светлую тему `sAIUITheme` + `NSAppearance`).
+  - Реализован модальный Cocoa-диалог `Settings & Hotkeys` (`SettingsDialog_Mac.mm`) и локальный перехват клавиш через `NSEvent addLocalMonitorForEventsMatchingMask:` (не требующий системных разрешений Accessibility, поддерживающий все 6 хоткеев и 2-цифровую последовательность `Grid Clone` независимо от текущей раскладки клавиатуры EN/RU).
+  - Добавлены официальный macOS `plugin.pipl` (Big-Endian `mi32`), `Info.plist`, скрипт сборки `build_mac.sh`, двухкликовые `Install_Plugin_Mac.command` (с автоснятием карантина Gatekeeper `xattr -cr` и ad-hoc `codesign`) / `Uninstall_Plugin_Mac.command` и CI-пайплайн `.github/workflows/build-macos.yml`.
 
 ### v1.43 (CropMarksAI Plus, 2026-12-07)
 - **Отдельный хоткей для раскладки без поворота — `Auto Impose NoRotate` (по умолчанию `Alt + F7`)**:
