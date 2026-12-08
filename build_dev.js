@@ -7,6 +7,12 @@ const BUILD_DEV_DIR = path.join(ROOT_DIR, "Build_DEV");
 const STAGING_DIR = path.join(ROOT_DIR, "build", "staging");
 
 function getVersion() {
+    const suitesPath = path.join(ROOT_DIR, "src", "Suites.h");
+    if (fs.existsSync(suitesPath)) {
+        const sc = fs.readFileSync(suitesPath, "utf8");
+        const sm = sc.match(/CROPMARKS_VERSION_STR\s+"v?([^"]+)"/);
+        if (sm) return sm[1];
+    }
     const pluginSrcPath = path.join(ROOT_DIR, "src", "MakeCropMarksAIPlugin.cpp");
     if (!fs.existsSync(pluginSrcPath)) return "1.00";
     const content = fs.readFileSync(pluginSrcPath, "utf8");

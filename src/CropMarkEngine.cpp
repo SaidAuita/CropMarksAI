@@ -329,8 +329,9 @@ AIRealRect CropMarkEngine::GetObjectBounds(AIArtHandle art, int boundsMode) {
 bool CropMarkEngine::IsTechnicalSpotName(const std::string& name) {
     if (name.empty()) return false;
 
-    // Convert to lowercase using LCMapStringA (supports UTF-8 Cyrillic & Latin)
-    std::string lower = name;
+    std::string lower;
+#ifdef _WIN32
+    lower = name;
     std::vector<char> buf(name.length() * 2 + 16, 0);
     int len = LCMapStringA(LOCALE_USER_DEFAULT, LCMAP_LOWERCASE, name.c_str(), (int)name.length(), buf.data(), (int)buf.size() - 1);
     if (len > 0) {
@@ -339,6 +340,35 @@ bool CropMarkEngine::IsTechnicalSpotName(const std::string& name) {
     } else {
         for (char& ch : lower) ch = (char)tolower((unsigned char)ch);
     }
+#else
+    lower.reserve(name.size());
+    for (size_t i = 0; i < name.size(); ) {
+        unsigned char c1 = (unsigned char)name[i];
+        if (c1 >= 'A' && c1 <= 'Z') {
+            lower.push_back((char)(c1 + 32));
+            ++i;
+        } else if (c1 == 0xD0 && i + 1 < name.size()) {
+            unsigned char c2 = (unsigned char)name[i + 1];
+            if (c2 == 0x81) { // Ё -> ё
+                lower.push_back((char)0xD1);
+                lower.push_back((char)0x91);
+            } else if (c2 >= 0x90 && c2 <= 0x9F) { // А..П -> а..п
+                lower.push_back((char)0xD0);
+                lower.push_back((char)(c2 + 0x20));
+            } else if (c2 >= 0xA0 && c2 <= 0xAF) { // Р..Я -> р..я
+                lower.push_back((char)0xD1);
+                lower.push_back((char)(c2 - 0x20));
+            } else {
+                lower.push_back((char)c1);
+                lower.push_back((char)c2);
+            }
+            i += 2;
+        } else {
+            lower.push_back((char)c1);
+            ++i;
+        }
+    }
+#endif
 
     // Technical keywords list (Prepress conventions: English & Russian)
     static const char* techKeywords[] = {
