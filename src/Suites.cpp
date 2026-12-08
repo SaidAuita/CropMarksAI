@@ -145,6 +145,7 @@ void PluginLog(const char* fmt, ...) {
     vsnprintf(buf, sizeof(buf), fmt, args);
     va_end(args);
 
+#ifdef _WIN32
     OutputDebugStringA(buf);
 
     char tempPath[MAX_PATH];
@@ -158,6 +159,14 @@ void PluginLog(const char* fmt, ...) {
             fclose(fp);
         }
     }
+#else
+    FILE* fp = std::fopen("/tmp/CropMarksAI_Native.log", "a");
+    if (fp) {
+        std::fputs(buf, fp);
+        std::fputc('\n', fp);
+        std::fclose(fp);
+    }
+#endif
 }
 
 static SPErr AcquireSuiteAuto(SPBasicSuite* basic, const char* name, int32_t preferredVer, const void** suitePtr, int32_t* outVer) {

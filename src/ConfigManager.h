@@ -3,7 +3,42 @@
 #ifndef CONFIG_MANAGER_H
 #define CONFIG_MANAGER_H
 
+#ifdef _WIN32
 #include <windows.h>
+using PlatformWindowHandle = HWND;
+#else
+#include <cstdint>
+using UINT = uint32_t;
+using PlatformWindowHandle = void*;
+
+#ifndef MOD_ALT
+#define MOD_ALT     0x0001
+#define MOD_CONTROL 0x0002
+#define MOD_SHIFT   0x0004
+#endif
+
+#ifndef VK_F1
+#define VK_PRIOR    0x21
+#define VK_NEXT     0x22
+#define VK_END      0x23
+#define VK_HOME     0x24
+#define VK_INSERT   0x2D
+#define VK_DELETE   0x2E
+#define VK_F1       0x70
+#define VK_F2       0x71
+#define VK_F3       0x72
+#define VK_F4       0x73
+#define VK_F5       0x74
+#define VK_F6       0x75
+#define VK_F7       0x76
+#define VK_F8       0x77
+#define VK_F9       0x78
+#define VK_F10      0x79
+#define VK_F11      0x7A
+#define VK_F12      0x7B
+#endif
+#endif
+
 #include <string>
 #include <vector>
 #include "CropMarkEngine.h"
@@ -134,12 +169,13 @@ public:
     void SetDocumentSpots(const std::vector<DocumentSpotColor>& spots) { m_documentSpots = spots; }
 
     // Displays the modal Preferences / Hotkeys dialog
-    bool ShowSettingsDialog(HWND parentHwnd, float currentScale = 0.0f);
+    bool ShowSettingsDialog(PlatformWindowHandle parentHwnd, float currentScale = 0.0f);
     bool IsDialogActive() const { return m_dialogActive; }
+    void SetDialogActive(bool active) { m_dialogActive = active; }
 
     // Export & Import all settings and presets
-    bool ExportSettingsToFile(HWND parentHwnd = NULL, const std::string& filePath = "");
-    bool ImportSettingsFromFile(HWND parentHwnd = NULL, const std::string& filePath = "");
+    bool ExportSettingsToFile(PlatformWindowHandle parentHwnd = nullptr, const std::string& filePath = "");
+    bool ImportSettingsFromFile(PlatformWindowHandle parentHwnd = nullptr, const std::string& filePath = "");
 
     std::string GetAppDataFolder() const;
     std::string GetIniPath() const;

@@ -1,0 +1,54 @@
+name: Build CropMarksAI macOS Universal (.aip)
+
+on:
+  push:
+    branches: [ macos-port, main ]
+  workflow_dispatch:
+
+jobs:
+  build-macos:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Extract Adobe Illustrator SDK headers
+        env:
+          SDK_GIST_TOKEN: ${{ secrets.SDK_GIST_TOKEN }}
+          SDK_GIST_ID: ${{ secrets.SDK_GIST_ID }}
+        run: |
+          if [[ -z "$SDK_GIST_ID" || -z "$SDK_GIST_TOKEN" ]]; then
+            echo "[ERROR] SDK_GIST_ID / SDK_GIST_TOKEN secrets are not configured!"
+            exit 1
+          fi
+          curl -fsSL -H "Authorization: Bearer $SDK_GIST_TOKEN" \
+            "https://api.github.com/gists/$SDK_GIST_ID" -o gist.json
+          RAW_URL=$(python3 -c "import json; d=json.load(open('gist.json')); print(list(d['files'].values())[0]['raw_url'])")
+          curl -fsSL -H "Authorization: Bearer $SDK_GIST_TOKEN" "$RAW_URL" -o sdk_headers.b64
+          base64 --decode -i sdk_headers.b64 -o sdk_headers.tar.gz
+          mkdir -p sdk
+          tar -xzf sdk_headers.tar.gz -C sdk
+          rm -f gist.json sdk_headers.b64 sdk_headers.tar.gz
+
+      - name: Build Universal macOS .aip Bundle (x86_64 + arm64)
+        run: |
+          chmod +x build_mac.sh Install_Plugin_Mac.command Uninstall_Plugin_Mac.command
+          SDK_ROOT="$PWD/sdk" ./build_mac.sh
+
+      - name: Package macOS Release ZIP
+        run: |
+          mkdir -p dist_mac/CropMarksAI_macOS
+          cp -R build/macOS/CropMarksAI.aip dist_mac/CropMarksAI_macOS/
+          cp Install_Plugin_Mac.command dist_mac/CropMarksAI_macOS/
+          cp Uninstall_Plugin_Mac.command dist_mac/CropMarksAI_macOS/
+          cp README.md LICENSE dist_mac/CropMarksAI_macOS/
+          chmod +x dist_mac/CropMarksAI_macOS/*.command
+          cd dist_mac
+          ditto -c -k --sequesterRsrc --keepParent CropMarksAI_macOS CropMarksAI_Plugin_v1.44_macOS.zip
+
+      - name: Upload macOS Plugin Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: CropMarksAI_Plugin_v1.44_macOS
+          path: dist_mac/CropMarksAI_Plugin_v1.44_macOS.zip
+          if-no-files-found: error

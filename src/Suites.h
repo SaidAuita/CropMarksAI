@@ -3,9 +3,13 @@
 #ifndef SUITES_H
 #define SUITES_H
 
+#ifdef _WIN32
 #include <windows.h>
+#endif
 #include <cstdint>
 #include <cstdio>
+
+#define CROPMARKS_VERSION_STR "v1.44"
 
 // Adobe Illustrator 2026 SDK Headers
 #include "IllustratorSDK.h"

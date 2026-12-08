@@ -1,6 +1,9 @@
 # Build output and archives
 build/
 Build_DEV/
+.tmp/
+sdk/
+dist_mac/
 
 # Compiler intermediate files
 *.obj

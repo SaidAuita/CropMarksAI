@@ -1,12 +1,146 @@
 #include "ConfigManager.h"
 #include "Suites.h"
+#ifdef _WIN32
 #include <shlobj.h>
+#pragma comment(lib, "shell32.lib")
+#else
+#include <sys/stat.h>
+#include <cstdlib>
+#include <cstring>
+#endif
 #include <vector>
 #include <sstream>
 #include <fstream>
 #include <algorithm>
 
-#pragma comment(lib, "shell32.lib")
+#ifndef _WIN32
+namespace {
+    std::string TrimIniStr(const std::string& s) {
+        size_t start = s.find_first_not_of(" \t\r\n");
+        if (start == std::string::npos) return "";
+        size_t end = s.find_last_not_of(" \t\r\n");
+        return s.substr(start, end - start + 1);
+    }
+
+    uint32_t GetPrivateProfileStringA(const char* section, const char* key, const char* defVal,
+                                      char* outBuf, uint32_t outSize, const char* filePath) {
+        if (!outBuf || outSize == 0) return 0;
+        const char* safeDef = defVal ? defVal : "";
+        std::strncpy(outBuf, safeDef, outSize - 1);
+        outBuf[outSize - 1] = '\0';
+
+        if (!section || !key || !filePath) return (uint32_t)std::strlen(outBuf);
+        std::ifstream f(filePath);
+        if (!f.is_open()) return (uint32_t)std::strlen(outBuf);
+
+        std::string curSec;
+        std::string line;
+        std::string targetSec = section;
+        std::string targetKey = key;
+
+        while (std::getline(f, line)) {
+            std::string t = TrimIniStr(line);
+            if (t.empty() || t[0] == ';' || t[0] == '#') continue;
+            if (t.front() == '[' && t.back() == ']') {
+                curSec = TrimIniStr(t.substr(1, t.size() - 2));
+                continue;
+            }
+            if (curSec == targetSec) {
+                size_t eq = t.find('=');
+                if (eq != std::string::npos) {
+                    std::string k = TrimIniStr(t.substr(0, eq));
+                    if (k == targetKey) {
+                        std::string v = TrimIniStr(t.substr(eq + 1));
+                        std::strncpy(outBuf, v.c_str(), outSize - 1);
+                        outBuf[outSize - 1] = '\0';
+                        return (uint32_t)std::strlen(outBuf);
+                    }
+                }
+            }
+        }
+        return (uint32_t)std::strlen(outBuf);
+    }
+
+    int GetPrivateProfileIntA(const char* section, const char* key, int defVal, const char* filePath) {
+        char buf[64] = { 0 };
+        char defBuf[32] = { 0 };
+        std::snprintf(defBuf, sizeof(defBuf), "%d", defVal);
+        GetPrivateProfileStringA(section, key, defBuf, buf, sizeof(buf), filePath);
+        try {
+            return std::stoi(buf);
+        } catch (...) {
+            return defVal;
+        }
+    }
+
+    bool WritePrivateProfileStringA(const char* section, const char* key, const char* val, const char* filePath) {
+        if (!section || !key || !filePath) return false;
+        std::vector<std::string> lines;
+        {
+            std::ifstream f(filePath);
+            if (f.is_open()) {
+                std::string line;
+                while (std::getline(f, line)) {
+                    if (!line.empty() && line.back() == '\r') line.pop_back();
+                    lines.push_back(line);
+                }
+            }
+        }
+
+        std::string targetSec = section;
+        std::string targetKey = key;
+        std::string newLine = targetKey + "=" + (val ? val : "");
+
+        int secLineIdx = -1;
+        int nextSecLineIdx = (int)lines.size();
+        int keyLineIdx = -1;
+        std::string curSec;
+
+        for (int i = 0; i < (int)lines.size(); ++i) {
+            std::string t = TrimIniStr(lines[i]);
+            if (t.size() >= 2 && t.front() == '[' && t.back() == ']') {
+                curSec = TrimIniStr(t.substr(1, t.size() - 2));
+                if (curSec == targetSec) {
+                    secLineIdx = i;
+                } else if (secLineIdx >= 0 && nextSecLineIdx == (int)lines.size()) {
+                    nextSecLineIdx = i;
+                }
+                continue;
+            }
+            if (curSec == targetSec && !t.empty() && t[0] != ';' && t[0] != '#') {
+                size_t eq = t.find('=');
+                if (eq != std::string::npos && TrimIniStr(t.substr(0, eq)) == targetKey) {
+                    keyLineIdx = i;
+                    break;
+                }
+            }
+        }
+
+        if (keyLineIdx >= 0) {
+            lines[keyLineIdx] = newLine;
+        } else if (secLineIdx >= 0) {
+            int insertPos = nextSecLineIdx;
+            while (insertPos > secLineIdx + 1 && TrimIniStr(lines[insertPos - 1]).empty()) {
+                --insertPos;
+            }
+            lines.insert(lines.begin() + insertPos, newLine);
+        } else {
+            if (!lines.empty() && !TrimIniStr(lines.back()).empty()) {
+                lines.push_back("");
+            }
+            lines.push_back("[" + targetSec + "]");
+            lines.push_back(newLine);
+        }
+
+        std::ofstream out(filePath, std::ios::trunc);
+        if (!out.is_open()) return false;
+        for (const auto& l : lines) {
+            out << l << "\n";
+        }
+        return true;
+    }
+}
+#endif
 
 struct KeyEntry {
     UINT vk;
@@ -68,6 +202,7 @@ ConfigManager::ConfigManager() {
 }
 
 std::string ConfigManager::GetAppDataFolder() const {
+#ifdef _WIN32
     char appData[MAX_PATH] = { 0 };
     if (SUCCEEDED(SHGetFolderPathA(NULL, CSIDL_APPDATA, NULL, 0, appData))) {
         std::string folder = std::string(appData) + "\\MakeCropMarksAI";
@@ -75,14 +210,35 @@ std::string ConfigManager::GetAppDataFolder() const {
         return folder;
     }
     return ".";
+#else
+    const char* home = std::getenv("HOME");
+    if (home && *home) {
+        std::string libDir = std::string(home) + "/Library";
+        std::string appSup = libDir + "/Application Support";
+        std::string folder = appSup + "/MakeCropMarksAI";
+        mkdir(libDir.c_str(), 0755);
+        mkdir(appSup.c_str(), 0755);
+        mkdir(folder.c_str(), 0755);
+        return folder;
+    }
+    return "/tmp";
+#endif
 }
 
 std::string ConfigManager::GetIniPath() const {
+#ifdef _WIN32
     return GetAppDataFolder() + "\\settings.ini";
+#else
+    return GetAppDataFolder() + "/settings.ini";
+#endif
 }
 
 std::string ConfigManager::GetPresetsJsonPath() const {
+#ifdef _WIN32
     return GetAppDataFolder() + "\\presets.json";
+#else
+    return GetAppDataFolder() + "/presets.json";
+#endif
 }
 
 void ConfigManager::InitDefaultPresets() {
@@ -602,9 +758,15 @@ void ConfigManager::Save() {
 
 std::string ConfigManager::GetHotkeyDisplayString(const HotkeyConfig& hk) {
     std::string s;
+#ifdef _WIN32
     if (hk.modifiers & MOD_CONTROL) s += "Ctrl + ";
     if (hk.modifiers & MOD_ALT)     s += "Alt + ";
     if (hk.modifiers & MOD_SHIFT)   s += "Shift + ";
+#else
+    if (hk.modifiers & MOD_CONTROL) s += "Ctrl + ";
+    if (hk.modifiers & MOD_ALT)     s += "Opt + ";
+    if (hk.modifiers & MOD_SHIFT)   s += "Shift + ";
+#endif
 
     for (const auto& k : g_supportedKeys) {
         if (k.vk == hk.vkCode) {
@@ -624,6 +786,7 @@ bool ConfigManager::MatchHotkey(const HotkeyConfig& hk, UINT vkCode, UINT curren
 // ----------------------------------------------------------------------------
 // Win32 Settings Dialog
 // ----------------------------------------------------------------------------
+#ifdef _WIN32
 #define IDC_MOD_OPENUI       1001
 #define IDC_KEY_OPENUI       1002
 #define IDC_MOD_QUICK        1003
@@ -1288,9 +1451,11 @@ bool ConfigManager::ShowSettingsDialog(HWND parentHwnd, float currentScale) {
     m_dialogActive = false;
     return g_dlgData.saved;
 }
+#endif // _WIN32
 
-bool ConfigManager::ExportSettingsToFile(HWND parentHwnd, const std::string& filePath) {
+bool ConfigManager::ExportSettingsToFile(PlatformWindowHandle parentHwnd, const std::string& filePath) {
     std::string path = filePath;
+#ifdef _WIN32
     if (path.empty()) {
         char szFile[MAX_PATH] = "CropMarksAI_Settings.json";
         OPENFILENAMEA ofn = { 0 };
@@ -1307,6 +1472,10 @@ bool ConfigManager::ExportSettingsToFile(HWND parentHwnd, const std::string& fil
         }
         path = szFile;
     }
+#else
+    (void)parentHwnd;
+    if (path.empty()) return false;
+#endif
 
     // Save current active preset state to disk first
     SavePresetsToJson();
@@ -1320,7 +1489,9 @@ bool ConfigManager::ExportSettingsToFile(HWND parentHwnd, const std::string& fil
 
     std::ofstream out(path);
     if (!out.is_open()) {
+#ifdef _WIN32
         if (parentHwnd) MessageBoxA(parentHwnd, "Failed to create destination file for export.", "CropMarksAI Export", MB_OK | MB_ICONERROR);
+#endif
         return false;
     }
 
@@ -1390,15 +1561,18 @@ bool ConfigManager::ExportSettingsToFile(HWND parentHwnd, const std::string& fil
     out << "}\n";
     out.close();
 
+#ifdef _WIN32
     if (parentHwnd) {
         std::string msg = "Settings and presets successfully exported to:\n" + path;
         MessageBoxA(parentHwnd, msg.c_str(), "CropMarksAI Export", MB_OK | MB_ICONINFORMATION);
     }
+#endif
     return true;
 }
 
-bool ConfigManager::ImportSettingsFromFile(HWND parentHwnd, const std::string& filePath) {
+bool ConfigManager::ImportSettingsFromFile(PlatformWindowHandle parentHwnd, const std::string& filePath) {
     std::string path = filePath;
+#ifdef _WIN32
     if (path.empty()) {
         char szFile[MAX_PATH] = { 0 };
         OPENFILENAMEA ofn = { 0 };
@@ -1414,10 +1588,16 @@ bool ConfigManager::ImportSettingsFromFile(HWND parentHwnd, const std::string& f
         }
         path = szFile;
     }
+#else
+    (void)parentHwnd;
+    if (path.empty()) return false;
+#endif
 
     std::ifstream file(path);
     if (!file.is_open()) {
+#ifdef _WIN32
         if (parentHwnd) MessageBoxA(parentHwnd, "Cannot open selected file for import.", "CropMarksAI Import", MB_OK | MB_ICONERROR);
+#endif
         return false;
     }
 
@@ -1425,7 +1605,9 @@ bool ConfigManager::ImportSettingsFromFile(HWND parentHwnd, const std::string& f
     file.close();
 
     if (content.find("\"presets\"") == std::string::npos) {
+#ifdef _WIN32
         if (parentHwnd) MessageBoxA(parentHwnd, "Invalid file format: 'presets' section not found.", "CropMarksAI Import", MB_OK | MB_ICONWARNING);
+#endif
         return false;
     }
 
@@ -1521,9 +1703,11 @@ bool ConfigManager::ImportSettingsFromFile(HWND parentHwnd, const std::string& f
 
     Save();
 
+#ifdef _WIN32
     if (parentHwnd) {
         std::string msg = "Settings and presets successfully imported from:\n" + path;
         MessageBoxA(parentHwnd, msg.c_str(), "CropMarksAI Import", MB_OK | MB_ICONINFORMATION);
     }
+#endif
     return true;
 }

@@ -5,6 +5,9 @@
 #include <unordered_set>
 #include <chrono>
 #include <ctime>
+#ifndef _WIN32
+#include <strings.h>
+#endif
 
 double CropMarkParams::UnitToPoints(double val, int u) {
     switch (u) {
@@ -526,7 +529,11 @@ std::vector<DocumentSpotColor> CropMarkEngine::ScanDocumentPantones() {
 
         // Deduplicate by name (case-insensitive)
         for (const auto& sn : seenNames) {
+#ifdef _WIN32
             if (_stricmp(sn.c_str(), name.c_str()) == 0) return;
+#else
+            if (strcasecmp(sn.c_str(), name.c_str()) == 0) return;
+#endif
         }
         seenNames.push_back(name);
 
@@ -1611,7 +1618,11 @@ CropMarkResult CropMarkEngine::CreateCropMarks(const CropMarkParams& params) {
 
         time_t now = time(nullptr);
         struct tm t;
+#ifdef _WIN32
         localtime_s(&t, &now);
+#else
+        localtime_r(&now, &t);
+#endif
         char timeBuf[64];
         strftime(timeBuf, sizeof(timeBuf), "%d.%m.%Y  %H:%M", &t);
         std::string infoText = docName + "  " + timeBuf;

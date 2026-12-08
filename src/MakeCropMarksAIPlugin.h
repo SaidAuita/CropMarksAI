@@ -7,6 +7,12 @@
 #include "CropMarkEngine.h"
 #include "ConfigManager.h"
 
+#ifdef _WIN32
+using PlatformPanelHandle = HWND;
+#else
+using PlatformPanelHandle = void*;
+#endif
+
 enum PanelTab {
     kTabMarks = 0,
     kTabPantones = 1,
@@ -28,7 +34,7 @@ public:
         gPluginRef = pluginRef;
     }
     SPPluginRef GetPluginRef() const { return m_pluginRef; }
-    HWND GetPanelHWND() const { return m_hPanelDlg; }
+    PlatformPanelHandle GetPanelHWND() const { return m_hPanelDlg; }
     void OnVisibilityChanged(bool isVisible);
 
     void UpdateUI();
@@ -63,9 +69,9 @@ private:
     SPErr AddMenuItems();
     SPErr CreateDockablePanel();
 
-    SPPluginRef       m_pluginRef;
-    AIPanelRef        m_panelRef;
-    HWND              m_hPanelDlg;
+    SPPluginRef         m_pluginRef;
+    AIPanelRef          m_panelRef;
+    PlatformPanelHandle m_hPanelDlg;
     AINotifierHandle  m_hBrightnessNotifier;
     AINotifierHandle  m_hDocNewNotifier = nullptr;
     AINotifierHandle  m_hDocOpenedNotifier = nullptr;

@@ -18,7 +18,13 @@ static SPErr SafeStartup(void* message) {
     return error;
 }
 
-extern "C" ASAPI ASErr PluginMain(char* caller, char* selector, void* message) {
+#if defined(__APPLE__) || defined(__GNUC__)
+#define CROPMARKS_PLUGIN_EXPORT __attribute__((visibility("default")))
+#else
+#define CROPMARKS_PLUGIN_EXPORT
+#endif
+
+extern "C" CROPMARKS_PLUGIN_EXPORT ASAPI ASErr PluginMain(char* caller, char* selector, void* message) {
     SPErr error = kSPNoError;
 
     if (!caller || !selector || !message) {
@@ -32,23 +38,41 @@ extern "C" ASAPI ASErr PluginMain(char* caller, char* selector, void* message) {
         SPInterfaceMessage* ifaceMsg = static_cast<SPInterfaceMessage*>(message);
 
         if (std::strcmp(selector, kSPInterfaceStartupSelector) == 0) {
+#if defined(_WIN32)
             __try {
                 error = SafeStartup(message);
             } __except (EXCEPTION_EXECUTE_HANDLER) {
                 PluginLog("[FATAL] SEH Exception 0x%08X in Startup!", GetExceptionCode());
                 error = 1;
             }
+#else
+            try {
+                error = SafeStartup(message);
+            } catch (...) {
+                PluginLog("[FATAL] C++ Exception in Startup!");
+                error = 1;
+            }
+#endif
         } else if (std::strcmp(selector, kSPInterfaceShutdownSelector) == 0) {
             PluginLog("[PluginMain] Handling 'Shutdown' notification...");
             MakeCropMarksAIPlugin::GetInstance().ShutdownPlugin(message);
             ReleaseSuites(ifaceMsg->d.basic);
         } else if (std::strcmp(selector, kSPInterfaceAboutSelector) == 0) {
             PluginLog("[PluginMain] Handling 'About' notification...");
+#if defined(_WIN32)
             MessageBoxA(NULL,
-                "Make Crop Marks AI Native Plugin v1.00 (x64)\n\n"
-                "High-performance native Prepress Crop Marks Generator for Adobe Illustrator.\n"
+                "CropMarksAI Native Plugin " CROPMARKS_VERSION_STR " (x64)\n\n"
+                "High-performance native Prepress Crop Marks & Imposition Plugin for Adobe Illustrator.\n"
                 "Author: SaidAuita (ph-cu-s.com/tools)",
-                "About Make Crop Marks AI", MB_OK | MB_ICONINFORMATION);
+                "About CropMarksAI", MB_OK | MB_ICONINFORMATION);
+#else
+            if (sAIUser) {
+                sAIUser->MessageAlert(ai::UnicodeString(
+                    "CropMarksAI Native Plugin " CROPMARKS_VERSION_STR " (macOS Universal)\n\n"
+                    "High-performance native Prepress Crop Marks & Imposition Plugin for Adobe Illustrator.\n"
+                    "Author: SaidAuita (ph-cu-s.com/tools)"));
+            }
+#endif
         }
     }
     // 2. SweetPea Access Caller ("SP Access")
