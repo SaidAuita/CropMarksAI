@@ -146,7 +146,13 @@ c:\_CODE\illustrator\CropMarksAI\
   - Хранение конфигурации на macOS организовано в `~/Library/Application Support/MakeCropMarksAI/` (`settings.ini` и `presets.json` на 100% совместимы по формату и кодам клавиш с Windows-версией, включая Export/Import JSON).
   - Реализован нативный Cocoa/AppKit интерфейс докируемой панели `MakeCropMarksAIPlugin_Mac.mm` (все 3 вкладки `[ Marks ]`, `[ Pantones ]`, `[ Settings ]`, прокрутка для небольших экранов ноутбуков, кнопки быстрого авто-спуска `Auto Impose + Marks` и `Full Fill Sheet`, адаптация под тёмную/светлую тему `sAIUITheme` + `NSAppearance`).
   - Реализован модальный Cocoa-диалог `Settings & Hotkeys` (`SettingsDialog_Mac.mm`) и локальный перехват клавиш через `NSEvent addLocalMonitorForEventsMatchingMask:` (не требующий системных разрешений Accessibility, поддерживающий все 6 хоткеев и 2-цифровую последовательность `Grid Clone` независимо от текущей раскладки клавиатуры EN/RU).
-  - Добавлены официальный macOS `plugin.pipl` (Big-Endian `mi32`), `Info.plist`, скрипт сборки `build_mac.sh`, двухкликовые `Install_Plugin_Mac.command` (с автоснятием карантина Gatekeeper `xattr -cr` и ad-hoc `codesign`) / `Uninstall_Plugin_Mac.command` и CI-пайплайн `.github/workflows/build-macos.yml`.
+  - Добавлены официальный macOS `plugin.pipl` (Big-Endian `mi32` с пустой точкой входа `0x00000000`), минимальный валидный `CropMarksAI.rsrc` (286 байт, обязателен для `CFBundleOpenBundleResourceMap` в Illustrator), `Info.plist` (`LSMinimumSystemVersion = 10.15`), скрипт раздельной сборки Universal Binary `build_mac.sh` (`x86_64` с `minOS 10.15` + `arm64` с `minOS 11.0` -> `lipo -create`), двухкликовые `Install_Plugin_Mac.command` / `Uninstall_Plugin_Mac.command` и CI-пайплайн `.github/workflows/build-macos.yml`.
+  - Точное sRGB-соответствие всем 4 цветовым схемам Illustrator (`Dark`, `Medium Dark`, `Medium Light`, `Light`) через `colorWithSRGBRed:` и отключение фоновой заливки `NSClipView` внутри `NSScrollView`.
+  - Исправлена совместимость `AutoImposeAndMarks` / `FullFillImposeAndMarks` (прямая передача списка размещённых объектов в `CreateCropMarks`) и `AIUnicodeStringSuite` vtable-моста (`1009 -> v9`) для Adobe Illustrator 2020–2024.
+  - **Протестировано на реальных машинах:**
+    - `macOS 15.8.1 Sequoia (x86_64)` + `Adobe Illustrator 2026 (v30.8.2)` — OK.
+    - `macOS 10.15.8 Catalina (x86_64)` + `Adobe Illustrator 2021 (v25.4.1)` — OK.
+    - `Windows 10 / 11 (x64)` + `Adobe Illustrator CC 2020 – 2026` — OK.
 
 ### v1.43 (CropMarksAI Plus, 2026-12-07)
 - **Отдельный хоткей для раскладки без поворота — `Auto Impose NoRotate` (по умолчанию `Alt + F7`)**:

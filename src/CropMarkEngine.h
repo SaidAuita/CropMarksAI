@@ -185,7 +185,7 @@ class CropMarkEngine {
 public:
     static CropMarkEngine& GetInstance();
 
-    CropMarkResult CreateCropMarks(const CropMarkParams& params);
+    CropMarkResult CreateCropMarks(const CropMarkParams& params, const std::vector<AIArtHandle>* explicitTargets = nullptr);
     CropMarkResult CloneSelectionGrid(int cols, int rows, int boundsMode);
     CropMarkResult AutoImposeAndMarks(const CropMarkParams& params, double safeMarginMm, bool autoRotate, bool groupAndCenter);
     CropMarkResult FullFillImposeAndMarks(const CropMarkParams& params, double safeMarginMm, bool groupAndCenter);

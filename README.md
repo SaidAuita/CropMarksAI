@@ -2,11 +2,11 @@
 
 [![Adobe Illustrator](https://img.shields.io/badge/Adobe%20Illustrator-CC%202020%20--%202026%2B-FF9A00?style=for-the-badge&logo=adobeillustrator&logoColor=white)](https://www.adobe.com/products/illustrator.html)
 [![Language](https://img.shields.io/badge/Language-C%2B%2B17-00599C?style=for-the-badge&logo=c%2B%2B&logoColor=white)](https://isocpp.org/)
-[![Platform](https://img.shields.io/badge/Platform-Windows%20x64-blue?style=for-the-badge&logo=windows&logoColor=white)](https://microsoft.com)
-[![Version](https://img.shields.io/badge/Version-v1.43-success?style=for-the-badge)](https://github.com/SaidAuita/CropMarksAI/releases)
+[![Platform](https://img.shields.io/badge/Platform-Windows%20x64%20%7C%20macOS%20Universal-blue?style=for-the-badge)](https://github.com/SaidAuita/CropMarksAI/releases)
+[![Version](https://img.shields.io/badge/Version-v1.44-success?style=for-the-badge)](https://github.com/SaidAuita/CropMarksAI/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg?style=for-the-badge)](LICENSE)
 
-> **High-performance native C++ prepress plugin (`.aip`) for Adobe Illustrator (CC 2020 – 2026+ x64).**  
+> **High-performance native C++ prepress plugin (`.aip`) for Adobe Illustrator (CC 2020 – 2026+, Windows x64 & macOS Universal).**  
 > Generates precision vector crop marks, fold marks, bleed offsets, Anosov registration crosshairs, ISO & 100% solid color bars with spot/Pantone scanning, and Cyrillic-transliterated document info banners in sub-millisecond time (<1 ms) directly in Illustrator process memory.
 
 <p align="center">
@@ -23,9 +23,27 @@
 ## English
 
 > [!TIP]
-> ### 📥 Download Latest Release
-> **[CropMarksAI_Plugin_v1.43.zip](https://github.com/SaidAuita/CropMarksAI/releases/download/v1.43/CropMarksAI_Plugin_v1.43.zip)** *(Direct ZIP package with one-click installer)*  
-> Full release notes & assets: **[Release v1.43](https://github.com/SaidAuita/CropMarksAI/releases/tag/v1.43)**
+> ### 📥 Download Latest Release (v1.44)
+> - **Windows x64:** **[CropMarksAI_Plugin_v1.44.zip](https://github.com/SaidAuita/CropMarksAI/releases/download/v1.44/CropMarksAI_Plugin_v1.44.zip)** *(with `Install_Plugin.bat`)*
+> - **macOS Universal (Intel + Apple Silicon):** **[CropMarksAI_Plugin_v1.44_macOS.zip](https://github.com/SaidAuita/CropMarksAI/releases/download/v1.44/CropMarksAI_Plugin_v1.44_macOS.zip)** *(with `Install_Plugin_Mac.command`)*
+> - Full release notes & assets: **[Release v1.44](https://github.com/SaidAuita/CropMarksAI/releases/tag/v1.44)**
+
+### ✅ Tested Environments
+| Operating System | Architecture | Adobe Illustrator | Status |
+|---|---|---|---|
+| **Windows 10 / 11** | `x64` | CC 2020 – 2026 (verified on AI 2024, AI 2026) | ✅ Verified |
+| **macOS 15.8.1 Sequoia** | Intel `x86_64` | Adobe Illustrator 2026 (`v30.8.2`) | ✅ Verified |
+| **macOS 10.15.8 Catalina** | Intel `x86_64` | Adobe Illustrator 2021 (`v25.4.1`) | ✅ Verified |
+| **macOS 11+ (Big Sur – Sequoia)** | Apple Silicon `arm64` | Adobe Illustrator CC 2021 – 2026+ | ✅ Universal slice included |
+
+### ✨ What's New in v1.44
+- **Native macOS Universal Plugin (`.aip` — `x86_64` 10.15+ & `arm64` 11.0+)**:
+  - Full native Cocoa/AppKit 3-tab dockable panel (`Marks`, `Pantones`, `Settings`) with exact sRGB color matching across all 4 Illustrator UI themes (`Dark`, `Medium Dark`, `Medium Light`, `Light`), plus modal `Settings & Hotkeys` dialog.
+  - Layout-independent local keyboard monitor (works in both EN and RU keyboard layouts, supports 2-digit `Grid Clone`, `Auto Impose`, `Full Fill`, `Auto Impose NoRotate`, and never hijacks `Cmd`).
+  - Official Illustrator PiPL + `.rsrc` bundle layout with two-click `Install_Plugin_Mac.command` (clears Gatekeeper quarantine & applies ad-hoc `codesign`).
+- **Imposition & Legacy AI 2020–2024 Fixes (Windows & macOS)**:
+  - `AutoImposeAndMarks` and `FullFillImposeAndMarks` now pass the explicit list of placed items directly to `CreateCropMarks`, ensuring marks are always generated for the entire sheet imposition even in older Illustrator versions (AI 2021) where `GetSelectedArt()` selection cache lags behind duplicated items.
+  - Fixed `AIUnicodeStringSuite` vtable bridge version check (`1009` → `v9` on AI 2021–2025) so Pantone/spot names and `Document Info` render cleanly across all versions.
 
 ### ✨ What's New in v1.43
 - **Dedicated No-Rotate Auto Impose Hotkey (`Auto Impose NoRotate`, default `Alt + F7`, customizable)**:
@@ -182,13 +200,19 @@
 3. The interactive installer will scan your system for all installed Adobe Illustrator versions (`CC 2020` .. `2026+`) and copy `CropMarksAI.aip` into the corresponding `Plug-ins\` directories.
 4. Launch Illustrator. Find the panel under **`Window` ➔ `CropMarksAI`** or press **F4**.
 
-#### Manual Installation:
+#### Manual Installation (Windows):
 Copy `CropMarksAI.aip` directly into:
 ```
 C:\Program Files\Adobe\Adobe Illustrator [Version]\Plug-ins\
 ```
 
-To uninstall, simply run **`Uninstall_Plugin.bat`** as Administrator.
+To uninstall on Windows, simply run **`Uninstall_Plugin.bat`** as Administrator.
+
+#### macOS Installation (Universal `x86_64` + `arm64`, macOS 10.15+):
+1. Close Adobe Illustrator.
+2. Unzip **`CropMarksAI_Plugin_v1.44_macOS.zip`** and double-click **`Install_Plugin_Mac.command`** (enter your administrator password when prompted — it copies `CropMarksAI.aip` into all detected `/Applications/Adobe Illustrator */Plug-ins.localized/` folders, clears Gatekeeper quarantine, and applies ad-hoc code signing).
+3. Launch Illustrator and open **`Window` ➔ `CropMarksAI`** (or **`Object` ➔ `Utilities` ➔ `CropMarksAI`**).
+4. To uninstall on macOS, run **`Uninstall_Plugin_Mac.command`**.
 
 ---
 
@@ -265,9 +289,27 @@ Special thanks to **Sergey Anosov** for his foundational prepress scripting work
 ## 🇷🇺 Русский
 
 > [!TIP]
-> ### 📥 Скачать последнюю версию плагина
-> **[CropMarksAI_Plugin_v1.43.zip](https://github.com/SaidAuita/CropMarksAI/releases/download/v1.43/CropMarksAI_Plugin_v1.43.zip)** *(Прямая загрузка архива с автоматическим установщиком)*  
-> Страница релиза и список изменений: **[Релиз v1.43](https://github.com/SaidAuita/CropMarksAI/releases/tag/v1.43)**
+> ### 📥 Скачать последнюю версию плагина (v1.44)
+> - **Windows x64:** **[CropMarksAI_Plugin_v1.44.zip](https://github.com/SaidAuita/CropMarksAI/releases/download/v1.44/CropMarksAI_Plugin_v1.44.zip)** *(с автоматическим установщиком `Install_Plugin.bat`)*
+> - **macOS Universal (Intel + Apple Silicon):** **[CropMarksAI_Plugin_v1.44_macOS.zip](https://github.com/SaidAuita/CropMarksAI/releases/download/v1.44/CropMarksAI_Plugin_v1.44_macOS.zip)** *(с установщиком `Install_Plugin_Mac.command`)*
+> - Страница релиза и список изменений: **[Релиз v1.44](https://github.com/SaidAuita/CropMarksAI/releases/tag/v1.44)**
+
+### ✅ Протестировано на
+| Операционная система | Архитектура | Версия Adobe Illustrator | Статус |
+|---|---|---|---|
+| **Windows 10 / 11** | `x64` | CC 2020 – 2026 (проверено на AI 2024, AI 2026) | ✅ Проверено |
+| **macOS 15.8.1 Sequoia** | Intel `x86_64` | Adobe Illustrator 2026 (`v30.8.2`) | ✅ Проверено |
+| **macOS 10.15.8 Catalina** | Intel `x86_64` | Adobe Illustrator 2021 (`v25.4.1`) | ✅ Проверено |
+| **macOS 11+ (Big Sur – Sequoia)** | Apple Silicon `arm64` | Adobe Illustrator CC 2021 – 2026+ | ✅ Нативный arm64-слайс в Universal Binary |
+
+### ✨ Что нового в v1.44
+- **Нативная поддержка macOS (Universal `.aip`: `x86_64` 10.15+ и `arm64` 11.0+)**:
+  - Нативная Cocoa/AppKit 3-вкладочная палитра (`Marks`, `Pantones`, `Settings`) с точным sRGB-совпадением фона и текста под все 4 цветовые схемы Illustrator (`Dark`, `Medium Dark`, `Medium Light`, `Light`) и модальный диалог `Settings & Hotkeys`.
+  - Локальный перехват горячих клавиш, независимый от раскладки (EN/RU), поддержка 2-цифрового `Grid Clone`, `Auto Impose`, `Full Fill`, `Auto Impose NoRotate` без конфликта с `Cmd`.
+  - Установщик `Install_Plugin_Mac.command` в два клика (копирует бандл во все найденные версии Illustrator, снимает карантин Gatekeeper и подписывает ad-hoc `codesign`).
+- **Исправления спуска и совместимости с AI 2020–2024 (Windows и macOS)**:
+  - `AutoImposeAndMarks` и `FullFillImposeAndMarks` теперь передают список всех разложенных объектов напрямую в `CreateCropMarks` — обрезные метки гарантированно ставятся на весь спуск (исправлен баг в AI 2021, где `GetSelectedArt()` видел только первый объект).
+  - Исправлена проверка версии в `AIUnicodeStringSuite` vtable-мосте (`1009` → `v9` в AI 2021–2025) для корректного чтения имён Pantone и `Document Info`.
 
 ### ✨ Что нового в v1.43
 - **Отдельный хоткей раскладки без поворота (`Auto Impose NoRotate`, по умолчанию `Alt + F7`, настраивается)**:
@@ -424,13 +466,19 @@ Special thanks to **Sergey Anosov** for his foundational prepress scripting work
 3. Инсталлятор автоматически найдет установленные версии Illustrator (`CC 2020` .. `2026+`) и скопирует плагин `CropMarksAI.aip` в папки `Plug-ins\`.
 4. Запустите Illustrator. Палитра доступна через меню **`Window` ➔ `CropMarksAI`** или по клавише **F4**.
 
-#### Ручная установка:
+#### Ручная установка (Windows):
 Скопируйте `CropMarksAI.aip` в системную папку плагинов:
 ```
 C:\Program Files\Adobe\Adobe Illustrator [Версия]\Plug-ins\
 ```
 
-Для удаления запустите **`Uninstall_Plugin.bat`** от имени Администратора.
+Для удаления на Windows запустите **`Uninstall_Plugin.bat`** от имени Администратора.
+
+#### Установка на macOS (Universal `x86_64` + `arm64`, macOS 10.15+):
+1. Закройте Adobe Illustrator.
+2. Распакуйте **`CropMarksAI_Plugin_v1.44_macOS.zip`** и дважды кликните по **`Install_Plugin_Mac.command`** (введите пароль администратора — скрипт установит `CropMarksAI.aip` во все найденные папки `/Applications/Adobe Illustrator */Plug-ins.localized/`, снимет карантин Gatekeeper и выполнит ad-hoc подпись).
+3. Запустите Illustrator и откройте **`Window` ➔ `CropMarksAI`** (или **`Object` ➔ `Utilities` ➔ `CropMarksAI`**).
+4. Для удаления на macOS запустите **`Uninstall_Plugin_Mac.command`**.
 
 ---
 

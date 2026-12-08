@@ -173,8 +173,21 @@ bool ConfigManager::ShowSettingsDialog(PlatformWindowHandle parentHwnd, float cu
                                                         defer:NO];
         [win setTitle:@"CropMarksAI - Settings & Hotkeys"];
         [win setReleasedWhenClosed:NO];
+        bool isDark = IsDarkUI();
+        NSColor* dlgBg = isDark
+            ? [NSColor colorWithSRGBRed:0.196 green:0.196 blue:0.196 alpha:1.0]
+            : [NSColor colorWithSRGBRed:0.941 green:0.941 blue:0.941 alpha:1.0];
+        if (sAIUITheme && sAIUITheme->GetUIThemeColor) {
+            AIUIThemeColor tc = { 0, 0, 0, 1 };
+            if (sAIUITheme->GetUIThemeColor(kAIUIThemeSelectorPanel, kAIUIComponentColorBackground, tc) == kNoErr) {
+                double lum = 0.299 * tc.red + 0.587 * tc.green + 0.114 * tc.blue;
+                isDark = (lum < 0.50);
+                dlgBg = [NSColor colorWithSRGBRed:tc.red green:tc.green blue:tc.blue alpha:1.0];
+            }
+        }
+        [win setBackgroundColor:dlgBg];
         if (@available(macOS 10.14, *)) {
-            win.appearance = [NSAppearance appearanceNamed:(IsDarkUI() ? NSAppearanceNameDarkAqua : NSAppearanceNameAqua)];
+            win.appearance = [NSAppearance appearanceNamed:(isDark ? NSAppearanceNameDarkAqua : NSAppearanceNameAqua)];
         }
 
         CropMarksFlippedDialogView* content = [[[CropMarksFlippedDialogView alloc] initWithFrame:frame] autorelease];

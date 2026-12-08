@@ -153,6 +153,35 @@ namespace {
 // ============================================================================
 // Flipped NSView container (top-left origin, matching Illustrator panel layout)
 // ============================================================================
+static NSColor* GetIllustratorPanelBgColor(bool* outIsDark = nullptr) {
+    bool isDark = IsIllustratorDarkUI();
+    if (sAIUITheme && sAIUITheme->GetUIThemeColor) {
+        AIUIThemeColor c = { 0, 0, 0, 1 };
+        if (sAIUITheme->GetUIThemeColor(kAIUIThemeSelectorPanel, kAIUIComponentColorBackground, c) == kNoErr) {
+            double lum = 0.299 * c.red + 0.587 * c.green + 0.114 * c.blue;
+            isDark = (lum < 0.50);
+            if (outIsDark) *outIsDark = isDark;
+            return [NSColor colorWithSRGBRed:c.red green:c.green blue:c.blue alpha:1.0];
+        }
+    }
+    if (outIsDark) *outIsDark = isDark;
+    return isDark
+        ? [NSColor colorWithSRGBRed:0.196 green:0.196 blue:0.196 alpha:1.0]
+        : [NSColor colorWithSRGBRed:0.941 green:0.941 blue:0.941 alpha:1.0];
+}
+
+static NSColor* GetIllustratorPanelTextColor(bool isDark) {
+    if (sAIUITheme && sAIUITheme->GetUIThemeColor) {
+        AIUIThemeColor c = { 0, 0, 0, 1 };
+        if (sAIUITheme->GetUIThemeColor(kAIUIThemeSelectorPanel, kAIUIComponentColorText, c) == kNoErr) {
+            return [NSColor colorWithSRGBRed:c.red green:c.green blue:c.blue alpha:1.0];
+        }
+    }
+    return isDark
+        ? [NSColor colorWithSRGBRed:0.92 green:0.92 blue:0.92 alpha:1.0]
+        : [NSColor colorWithSRGBRed:0.15 green:0.15 blue:0.15 alpha:1.0];
+}
+
 @interface CropMarksFlippedView : NSView {
 @public
     BOOL drawsPanelBg;
@@ -165,15 +194,7 @@ namespace {
 }
 - (void)drawRect:(NSRect)dirtyRect {
     if (drawsPanelBg) {
-        NSColor* bg = IsIllustratorDarkUI()
-            ? [NSColor colorWithCalibratedWhite:0.20 alpha:1.0]
-            : [NSColor colorWithCalibratedWhite:0.94 alpha:1.0];
-        if (sAIUITheme && sAIUITheme->GetUIThemeColor) {
-            AIUIThemeColor c = { 0, 0, 0, 1 };
-            if (sAIUITheme->GetUIThemeColor(kAIUIThemeSelectorPanel, kAIUIComponentColorBackground, c) == kNoErr) {
-                bg = [NSColor colorWithCalibratedRed:c.red green:c.green blue:c.blue alpha:1.0];
-            }
-        }
+        NSColor* bg = GetIllustratorPanelBgColor(nullptr);
         [bg setFill];
         NSRectFill(dirtyRect);
     } else {
@@ -421,6 +442,7 @@ static CropMarksMacPanelController* g_macUI = nil;
     // Scrollable Middle Area for Tabs
     scrollView = [[[NSScrollView alloc] initWithFrame:NSMakeRect(0, 54, initFrame.size.width, initFrame.size.height - 116)] autorelease];
     [scrollView setDrawsBackground:NO];
+    [[scrollView contentView] setDrawsBackground:NO];
     [scrollView setHasVerticalScroller:YES];
     [scrollView setHasHorizontalScroller:NO];
     [scrollView setAutohidesScrollers:YES];
@@ -669,11 +691,46 @@ static CropMarksMacPanelController* g_macUI = nil;
 
 - (void)applyTheme {
     if (!rootView) return;
-    bool isDark = IsIllustratorDarkUI();
+    bool isDark = true;
+    NSColor* bg = GetIllustratorPanelBgColor(&isDark);
+    NSColor* txt = GetIllustratorPanelTextColor(isDark);
+
+    CGFloat r = 0, g = 0, b = 0, a = 1;
+    NSColor* srgbBg = [bg colorUsingColorSpace:[NSColorSpace sRGBColorSpace]];
+    if (srgbBg) [srgbBg getRed:&r green:&g blue:&b alpha:&a];
+    PluginLog("[Theme Mac] applyTheme isDark=%d bg_sRGB=(%.3f, %.3f, %.3f)", isDark ? 1 : 0, r, g, b);
+
     if (@available(macOS 10.14, *)) {
         rootView.appearance = [NSAppearance appearanceNamed:(isDark ? NSAppearanceNameDarkAqua : NSAppearanceNameAqua)];
     }
+
+    if (scrollView) {
+        [scrollView setDrawsBackground:NO];
+        [[scrollView contentView] setDrawsBackground:NO];
+    }
+    if (spotsScrollView) {
+        CGFloat delta = isDark ? -0.045 : 0.055;
+        CGFloat sr = fmin(1.0, fmax(0.0, r + delta));
+        CGFloat sg = fmin(1.0, fmax(0.0, g + delta));
+        CGFloat sb = fmin(1.0, fmax(0.0, b + delta));
+        NSColor* listBg = [NSColor colorWithSRGBRed:sr green:sg blue:sb alpha:1.0];
+        [spotsScrollView setDrawsBackground:YES];
+        [spotsScrollView setBackgroundColor:listBg];
+        [[spotsScrollView contentView] setDrawsBackground:YES];
+        [[spotsScrollView contentView] setBackgroundColor:listBg];
+    }
+    if (lblTitle)         [lblTitle setTextColor:txt];
+    if (lblVersion)       [lblVersion setTextColor:[txt colorWithAlphaComponent:0.70]];
+    if (lblStatus)        [lblStatus setTextColor:txt];
+    if (lblSpotsCount)    [lblSpotsCount setTextColor:[txt colorWithAlphaComponent:0.80]];
+    if (lblHotkeySummary) [lblHotkeySummary setTextColor:[txt colorWithAlphaComponent:0.80]];
+
     [rootView setNeedsDisplay:YES];
+    if (scrollView)      [scrollView setNeedsDisplay:YES];
+    if (docContainer)    [docContainer setNeedsDisplay:YES];
+    if (tabMarksView)    [tabMarksView setNeedsDisplay:YES];
+    if (tabPantonesView) [tabPantonesView setNeedsDisplay:YES];
+    if (tabSettingsView) [tabSettingsView setNeedsDisplay:YES];
 }
 
 - (void)relayoutForSize:(NSSize)size {

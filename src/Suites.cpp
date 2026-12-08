@@ -104,7 +104,8 @@ static void SetupUnicodeStringSuiteProxy() {
         sAIUnicodeString = nullptr;
         return;
     }
-    if (sAIUnicodeStringVer >= 10) {
+    int32_t uniVer = (sAIUnicodeStringVer >= 1000) ? (sAIUnicodeStringVer - 1000) : sAIUnicodeStringVer;
+    if (uniVer >= 10) {
         sAIUnicodeString = const_cast<AIUnicodeStringSuite*>(sAIUnicodeStringRaw);
         return;
     }
@@ -113,16 +114,16 @@ static void SetupUnicodeStringSuiteProxy() {
     void* const* src = reinterpret_cast<void* const*>(sAIUnicodeStringRaw);
     void** dst = reinterpret_cast<void**>(&sAIUnicodeStringProxy);
 
-    if (sAIUnicodeStringVer == 9) {
-        // AI 2024-2025 (40 slots): slots 10 (Compare) and 14 (CaseCompare) were added in v10
+    if (uniVer == 9) {
+        // AI 2021-2025 (40 slots): slots 10 (Compare) and 14 (CaseCompare) were added in v10
         for (int i = 0; i <= 9; ++i) dst[i] = src[i];
         dst[10] = reinterpret_cast<void*>(&ProxyUnicodeCompare_V8V9);
         for (int i = 11; i <= 13; ++i) dst[i] = src[i - 1];
         dst[14] = reinterpret_cast<void*>(&ProxyUnicodeCaseCompare_V8V9);
         for (int i = 15; i <= 41; ++i) dst[i] = src[i - 2];
-        PluginLog("  [UnicodeString Proxy] Activated v9 -> v10 vtable bridge");
+        PluginLog("  [UnicodeString Proxy] Activated v9 (%d) -> v10 vtable bridge", sAIUnicodeStringVer);
     } else {
-        // AI 2020-2023 (v8, 38 slots): also lacks 2 slots before HasSurrogates
+        // AI 2020 (v8, 38 slots): also lacks 2 slots before HasSurrogates
         for (int i = 0; i <= 9; ++i) dst[i] = src[i];
         dst[10] = reinterpret_cast<void*>(&ProxyUnicodeCompare_V8V9);
         for (int i = 11; i <= 13; ++i) dst[i] = src[i - 1];

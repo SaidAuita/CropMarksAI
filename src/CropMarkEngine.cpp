@@ -1408,7 +1408,7 @@ static AILayerHandle GetOrCreateLayer(const std::string& layerName) {
     return nullptr;
 }
 
-CropMarkResult CropMarkEngine::CreateCropMarks(const CropMarkParams& params) {
+CropMarkResult CropMarkEngine::CreateCropMarks(const CropMarkParams& params, const std::vector<AIArtHandle>* explicitTargets) {
     auto startTime = std::chrono::high_resolution_clock::now();
     CropMarkResult res;
 
@@ -1470,6 +1470,31 @@ CropMarkResult CropMarkEngine::CreateCropMarks(const CropMarkParams& params) {
                 sAIArtboard->Dispose(props);
             }
             sAIArtboard->ReleaseArtboardList(abList);
+        }
+    } else if (explicitTargets && !explicitTargets->empty()) {
+        // Explicit target list (used by AutoImposeAndMarks / FullFillImposeAndMarks so AI 2020-2024
+        // never misses freshly duplicated items when GetSelectedArt selection cache is stale)
+        std::vector<AIArtHandle> rawList;
+        rawList.reserve(explicitTargets->size());
+        for (AIArtHandle a : *explicitTargets) {
+            if (!a || !sAIArt->ValidArt(a, true)) continue;
+            if (IsGuide(a) || IsCropMarksGroup(a) || IsInsideCropMarksGroup(a)) continue;
+            rawList.push_back(a);
+        }
+        std::unordered_set<AIArtHandle> rawSet(rawList.begin(), rawList.end());
+        std::vector<AIArtHandle> selectedArts;
+        selectedArts.reserve(rawList.size());
+        for (AIArtHandle a : rawList) {
+            if (IsLayerArt(a)) continue;
+            if (HasSelectedAncestor(a, rawSet)) continue;
+            selectedArts.push_back(a);
+        }
+        for (AIArtHandle a : selectedArts) {
+            RemoveExistingCropMarks(a);
+            AIRealRect b = GetObjectBounds(a, params.boundsMode);
+            if (std::abs(b.right - b.left) > 0.001 && std::abs(b.top - b.bottom) > 0.001) {
+                targetItems.push_back({ a, b });
+            }
         }
     } else {
         // Selected art mode
@@ -2595,7 +2620,7 @@ CropMarkResult CropMarkEngine::AutoImposeAndMarks(const CropMarkParams& params, 
     if (marksParams.targetMode == kTargetArtboard) {
         marksParams.targetMode = kTargetEachObject;
     }
-    CropMarkResult marksRes = CreateCropMarks(marksParams);
+    CropMarkResult marksRes = CreateCropMarks(marksParams, &impositionArts);
 
     // 6. Optional final step: group all clones + marks and center on active artboard
     if (groupAndCenter) {
@@ -3069,7 +3094,7 @@ CropMarkResult CropMarkEngine::FullFillImposeAndMarks(const CropMarkParams& para
     if (marksParams.targetMode == kTargetArtboard) {
         marksParams.targetMode = kTargetEachObject;
     }
-    CropMarkResult marksRes = CreateCropMarks(marksParams);
+    CropMarkResult marksRes = CreateCropMarks(marksParams, &impositionArts);
 
     // 7. Optional final step: group all clones + marks and center on active artboard
     if (groupAndCenter) {
